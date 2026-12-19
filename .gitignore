@@ -1,0 +1,5 @@
+buddy.db
+__pycache__/
+__MACOSX/
+venv/
+.env
