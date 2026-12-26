@@ -112,6 +112,8 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 [data-testid="stAudioInputActionButton"][aria-label="Stop recording"]{background:var(--live-tint)!important}
 [data-testid="stAudioInputActionButton"][aria-label="Stop recording"]::after{content:"";position:absolute;inset:-9px;border:5px solid var(--card);border-radius:50%}
 .st-key-askcard [data-testid="stAudioInputActionButton"]:not(:first-child) *{color:var(--card)!important;fill:var(--card)!important}
+.st-key-askcard [data-testid="stAudioInputActionButton"]:not(:first-child) [fill="none"]{fill:none!important} /* else the play sign is a white square */
+[data-testid="InputInstructions"]{display:none} /* "Press Enter to submit form" covered the words being typed */
 .st-key-askcard [data-testid="stAudioInputWaveformTimeCode"]{display:none}
 [data-testid="stAudioInputWaveSurfer"]{display:none}
 [data-testid="stAudioInput"]>div>div:has([data-testid="stAudioInputWaveSurfer"]),[data-testid="stAudioInput"]>div>div:has([data-testid="stAudioInputWaveSurfer"])>div{height:auto!important;min-height:0!important;flex:none!important;text-align:center}
