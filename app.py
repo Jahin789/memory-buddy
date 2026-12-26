@@ -1,16 +1,22 @@
-import io, os, re, html
+import html, importlib, io, os, re
 from datetime import time as clock
 from pathlib import Path
 import streamlit as st
 from streamlit.components.v1 import declare_component
-import core, watcher
-from core import nice
+import core, phrases, watcher
 from gtts import gTTS
 import segno
 import speech_recognition as sr
 
-st.set_page_config(page_title="Memory Buddy", page_icon="💚", initial_sidebar_state="collapsed")
 HERE = Path(__file__).parent
+# After an update the host can run this new file while an older core.py is still in memory. Load what changed on disk.
+with watcher._lock:
+    if getattr(core, "LOADED", 0) < max((HERE / f).stat().st_mtime for f in ("core.py", "phrases.py")):
+        importlib.reload(phrases)
+        importlib.reload(core)
+nice = core.nice
+
+st.set_page_config(page_title="Memory Buddy", page_icon="💚", initial_sidebar_state="collapsed")
 watcher.start()  # missed-task alerts and the daily summary
 
 # Whose day is this? A private space has ?family=code in its link; the plain address is one shared day.
