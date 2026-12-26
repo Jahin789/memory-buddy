@@ -9,7 +9,7 @@ A gentle daily-routine companion for people in the early stages of dementia, wit
 |---|---|
 | **Hackathon** | ForgeHacks December 2026 |
 | **Track** | AI for Social Good |
-| **Demo video** | [YOUTUBE/VIMEO LINK] |
+| **Demo video** | [Watch on YouTube](https://youtu.be/il-Xs1blE1Q) |
 | **Devpost submission** | [DEVPOST PROJECT LINK] |
 | **Live app** | [Open Memory Buddy](https://memory-buddy-mmq34ccpbk7z3wvsmdggtv.streamlit.app/) (made-up data only) |
 | **Source code** | [github.com/Jahin789/memory-buddy](https://github.com/Jahin789/memory-buddy) |
