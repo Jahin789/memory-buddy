@@ -1,5 +1,16 @@
 # Memory Buddy (prototype)
-A memory aid, not a medical device. Use made-up data.
+A memory aid for people with dementia and the people who love them. Not a medical device. Use made-up data.
+
+**What is different:** on a good day, the person records a few words for themselves. On a hard day they rarely say "I am worried".
+They say "my stomach is all in knots". A small model we trained notices, asks one gentle question, and after a yes they hear
+**their own voice**. The model can only ask. It can never answer about medicine or stop a call for help.
+
+| On 85 hard sentences it was never trained on | Fixed rules alone | With our model |
+| --- | --- | --- |
+| Finds the right moment | 21% | **78%** |
+| Notices a call for help | 9 of 25 | **23 of 25** |
+
+We wrote those sentences ourselves, and nobody with dementia has tested it yet. All results, the price in extra questions, and what it gets wrong: [ai/MODEL_CARD.md](ai/MODEL_CARD.md).
 
 ## Run
     python3 -m venv venv && source venv/bin/activate
@@ -17,7 +28,8 @@ The bar at the bottom is the same on every patient screen. "People", "Who is it?
 Memory Lens (`memory-lens/dist`) inside the app; nothing else needs to run. Its family photos and voices stay in that
 browser, so add them on the phone or tablet the patient uses: caregiver page > Family > Open photos.
 
-The caregiver page has four tabs: Today, Schedule, Family and Settings. Questions and calls for help stay above them.
+The caregiver page has five tabs: Today, Patterns, Schedule, Family and Settings. Patterns shows what was recorded over 7 or 30 days and
+writes a summary to share with the doctor. Questions and calls for help stay above them.
 
 ## One private link per family
 Everyone who opens the plain address shares one day. "Private space for your family" makes a separate one with its own
@@ -50,6 +62,9 @@ if the host erases saved data. The host can erase saved data when it restarts th
 - **Everyday questions**: the day, the time, today's plan, what was done, who the caregiver is, the patient's name, where things are.
   Names and the home address come from "Your details and alerts". The address can only be saved in a private space.
 
+When the rules find nothing, `meaning.py` asks our trained model. If it sees a hard moment, the app asks one question, such as
+"Are you feeling alone?" with Yes and No. If "Do you need someone right now?" gets no answer for 2 minutes, the family is told.
+
 `python test_sentences.py` checks more than 400 sentences and situations. Add your own there.
 
 ## Message for me
@@ -63,6 +78,14 @@ When they later say "I want to go home" or "I am scared", they hear themselves. 
   If the words could not be read, the message stays off until the family turns it on.
 - Research has not shown that hearing their own voice calms people. Stop if it upsets them.
 - Like the rest of the page, recording needs no PIN, so on the shared plain address any visitor could record one.
+
+## Their own words
+Some things only the family understands: "I need to see the blue door" may mean "I want to go home". Teach it once under
+Family > Their own words, and it is also known when said a little differently. When the person answers Yes to a question about
+a feeling, their sentence is added there too, and can be removed. "Try a sentence" shows what the app would do with any sentence, and why. It saves and sends nothing.
+
+## Help me get home
+A card to show a stranger, with the home address the family saved, a call button, and a message to the family.
 
 ## When it doesn't know
 The question appears on the caregiver page under "Waiting for your answer". The reply shows on the patient's screen
@@ -80,9 +103,14 @@ Tapping an alert opens the caregiver page. That link, with the family's code, pa
 Until alerts are turned on, no alerts go out, and the caregiver page says so.
 Anyone who knows the topic name can read it, so keep it secret.
 
-## AI (optional)
-Set GEMINI_API_KEY and GEMINI_MODEL (a free-tier model ID from AI Studio).
-Without them, simple keyword matching is used.
+## AI
+- **Ours:** the "what do they mean" model, trained by `ai/train.py`, measured by `ai/evaluate.py`. It runs inside the app and needs no key.
+  Without its files or `onnxruntime`, the app runs on the rules alone.
+- **Pre-trained, in the browser:** face matching in "Who is it?" (face-api.js). When it is not sure, it gives no name.
+- **Optional:** Gemini, for reading sentences about the day's tasks and for wording the doctor summary.
+
+For Gemini, set GEMINI_API_KEY and GEMINI_MODEL (a free-tier model ID from AI Studio).
+Without them, simple keyword matching and a plain summary are used.
 
 ## Limits
 Alerts need the app (or watcher.py) running and an internet connection.

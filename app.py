@@ -3,7 +3,7 @@ from datetime import datetime, time as clock
 from pathlib import Path
 import streamlit as st
 from streamlit.components.v1 import declare_component
-import core, phrases, watcher
+import core, meaning, phrases, watcher
 from gtts import gTTS
 import segno
 import speech_recognition as sr
@@ -11,8 +11,9 @@ import speech_recognition as sr
 HERE = Path(__file__).parent
 # After an update the host can run this new file while an older core.py is still in memory. Load what changed on disk.
 with watcher._lock:
-    if getattr(core, "LOADED", 0) < max((HERE / f).stat().st_mtime for f in ("core.py", "phrases.py")):
+    if getattr(core, "LOADED", 0) < max((HERE / f).stat().st_mtime for f in ("core.py", "meaning.py", "phrases.py")):
         importlib.reload(phrases)
+        importlib.reload(meaning)
         importlib.reload(core)
 nice = core.nice
 
@@ -107,9 +108,12 @@ def respond(text):
         st.session_state.help_now = text
         return
     answer, task = core.reply(text)
+    answer_with(text, answer, task=task)
+
+def answer_with(text, answer, moment=None, task=None):
     saved = core.find_saved(text)
     set_answer(answer, task, saved["id"] if saved and saved["has_voice"] else None)
-    mine = core.comfort(text, answer)
+    mine = core.comfort(text, answer, moment)
     if mine:  # their own voice, instead of the app's
         st.session_state.mine, st.session_state.voice = mine["words"], mine["moment"]
     st.session_state.heard = text  # shown with the answer, so a misheard question is easy to notice
@@ -126,6 +130,21 @@ def yes_or_unsure(task, key):
         core.ask_family("Did I finish {task}?".format(task=task["name"]), task["id"])
         extra = " Don't take it until you've asked." if task["kind"] == "medicine" else ""
         set_answer(core.IDK + extra)
+        st.rerun()
+
+def yes_or_no(asked):
+    """The two answers to "Are you feeling worried?". Yes to needing someone is the same as pressing the help button."""
+    yes, no = st.columns(2)
+    if yes.button("Yes", key="wonder_yes", type="primary", width="stretch"):
+        answer = core.wondered_yes(asked)
+        if answer:
+            answer_with(asked["said"], answer, asked["moment"])
+        else:
+            st.session_state.answer = st.session_state.pending = None
+            st.session_state.help_now = asked["said"]
+        st.rerun()
+    if no.button("No", key="wonder_no", width="stretch"):
+        answer_with(asked["said"], core.wondered_no(asked))
         st.rerun()
 
 def outdated():
@@ -325,7 +344,9 @@ def patient():
                 if st.session_state.get("voice"):
                     st.button("Hear it again", key="again", width="stretch", on_click=say_again)
             task = st.session_state.get("pending")
-            if task:
+            if task and "wondered" in task:
+                yes_or_no(task)
+            elif task:
                 st.subheader("Did you finish {task} ({at})?".format(task=task["name"], at=nice(task["time"])), anchor=False)
                 yes_or_unsure(task, "pending")
             if st.session_state.get("say"):
@@ -655,6 +676,34 @@ def own_section():
     if kept:
         show("<p class='soft'>These may be impossible to record again, so keep a copy in Settings.</p>")
 
+def their_words():
+    """What the family knows and nobody else does: "I need to see the blue door" means they want to go home."""
+    st.header("Their own words", anchor=False)
+    show(f"<p class='soft'>{WORDS}</p>")
+    n = st.session_state.get("taught", 0)  # new keys after each save give an empty form
+    with st.expander("Teach their words", icon=":material/add:"):
+        with st.form("teach", border=False):
+            phrase = st.text_input("What they say", key=f"teach_phrase{n}", placeholder="I need to see the blue door")
+            moment = st.selectbox("What it usually means", ["home", "worried", "alone", "sad", "confused", "help"], key=f"teach_moment{n}",
+                                  format_func=lambda m: core.WONDER[m][1])
+            if st.form_submit_button("Save", type="primary", width="stretch"):
+                problem = core.teach(phrase, moment)
+                if problem:
+                    show(f"<div class='flag' role='alert'>{problem}</div>")
+                else:
+                    st.session_state.taught = n + 1
+                    st.rerun()
+    for i, w in enumerate(core.their_words()):
+        with st.container(key=f"word_{i}", horizontal=True):
+            show(row(ring("told"), "“" + w["phrase"] + "”", core.WONDER[w["moment"]][1] + (" · they said yes to this" if w["told_by"] == "them" else "")))
+            st.button("Remove", key=f"unteach_{i}", on_click=core.forget_words, args=(w["phrase"],))
+    with st.expander("Try a sentence", icon=":material/chat:"):
+        with st.form("try_words", border=False):
+            text = st.text_input("Type something they might say")
+            if st.form_submit_button("See what happens", width="stretch") and text.strip():
+                show(f"<p>{html.escape(core.explain(text.strip()))}</p>")
+
+WORDS = ("Some things only you understand. Teach them once, and Memory Buddy also knows them when they are said a little differently.")
 OWN = ("While they're well, they answer a question in their own voice. When they later say they feel worried, alone, sad or "
        "confused, or want to go home, they hear themselves. Turn off any message that upsets them or is no longer true.")
 PHOTOS = ("Add, change or remove the people they see under People. Photos stay on the device you add them on, "
@@ -848,6 +897,7 @@ def caregiver():
             st.button("Open photos", key="photos", icon=":material/group:", width="stretch", on_click=go,
                       args=("photos", "settings", True))
             own_section()
+            their_words()
             saved_answers()
         with settings_tab:
             details()

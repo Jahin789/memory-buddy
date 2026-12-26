@@ -95,3 +95,7 @@ Write down what you built and on which day. The submission has to say what was a
 | 26 Dec | Jahin, with Claude Code | Memory Buddy: fixed wrong answers and repeated alerts, Gemini backup models, test sentences (`core.py`, `watcher.py`, `test_sentences.py`) |
 | 26 Dec | Jahin, with Claude Code | Memory Lens: family voice messages (`voice.js`) |
 | 26 Dec | Jahin, with Claude Code | Memory Lens: "Who is this?" practice with spaced repetition (`practice.js`) |
+| 26 Dec | coconacodes, with Claude Code | New look and design system, Memory Lens inside Memory Buddy, confirm and undo, answers and reminders in the family's voice |
+| 26 Dec | coconacodes, with Claude Code | Private family links, spoken calls for help, "Message for me" in the person's own voice |
+| 26 Dec | Jahin, with Claude Code | "Help me get home" and the Patterns tab |
+| 26 Dec | coconacodes, with Claude Code | "What do they mean" model: our own sentences, training, locked tests and model card (`ai/`, `meaning.py`), and "Their own words" |

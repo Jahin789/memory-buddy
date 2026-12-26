@@ -2,16 +2,18 @@
 # app.py starts this by itself. Run it on its own only if the app is not running.
 import threading
 import time
-import core
+import core, meaning
 
 _lock, _started = threading.Lock(), False
 
 def run():
+    meaning.parts()  # open the model now, so the first sentence is not slow
     while True:
         for code in core.families():
             try:
                 with core.only(code):
                     core.check_missed()
+                    core.check_silence()
                     core.flush()
                     core.daily_summary()
             except Exception as e:
