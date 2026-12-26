@@ -17,7 +17,7 @@
 /* patient screens: peach. The caregiver page swaps these for slate. */
 --bg:#fff4e8;--card:#fffcf8;--line:#e8d5c1;--ink:#2e1f2b;--soft:#544350;
 --font:"Hind Siliguri",system-ui,sans-serif;
---shadow:0 1px 3px #2e1f2b1f;
+--shadow:0 1px 3px #2e1f2b1f;--lift:0 1px 2px #2e1f2b14,0 10px 24px -10px #2e1f2b2e;
 --ring-yes:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='%23000' stroke='none' fill-rule='evenodd' d='M60 6a54 54 0 1 0 0 108A54 54 0 1 0 60 6zM34.500 65.5l5.700-6.600L53 70.500 79.500 41.5l6.700 6L53.700 83.5z'/%3E%3C/svg%3E");
 --ring-told:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none' stroke='%23000'><circle cx='60' cy='60' r='47' stroke-width='12'/></svg>");
 --ring-open:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='12' d='M87 21.500A47 47 0 1 1 33 21.500'/%3E%3C/svg%3E");
@@ -32,7 +32,7 @@
 
 html{font-size:22px}
 [data-testid="stHeader"]{display:none}
-.stApp{background:var(--bg);color:var(--ink);font-family:var(--font)}
+.stApp{background:linear-gradient(180deg,#fffaf3 0,var(--bg) 22rem) fixed;color:var(--ink);font-family:var(--font)}
 .stApp :is(p,h1,h2,h3,label,button,input,summary,div[data-baseweb]),[role="dialog"] :is(p,h2,button){font-family:var(--font)!important}
 .stApp :is(h1,h2,h3,p,label,summary){color:inherit}
 .block-container{max-width:720px;padding:.8rem 1.1rem 12rem}
@@ -62,7 +62,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 .brand .ring{width:1.7rem;height:1.7rem;background:var(--primary)}
 
 /* now: one sentence, one question */
-.st-key-now{background:var(--card);border:1px solid var(--line);border-radius:32px;padding:1.5rem 1.2rem 1.2rem;gap:.8rem}
+.st-key-now{background:var(--card);border:1px solid var(--line);border-radius:32px;box-shadow:var(--lift);padding:1.5rem 1.2rem 1.2rem;gap:.8rem}
 .now{text-align:center}
 .now .ring{width:5rem;height:5rem;margin:0 auto .7rem}
 .now small{display:block;font-size:1.1rem;color:var(--soft)}
@@ -92,7 +92,8 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 
 /* asking: one deep card at the top with a big microphone */
 .st-key-talk{gap:.7rem}
-.st-key-askcard{flex-direction:row!important;align-items:center;gap:.9rem;background:var(--primary);color:var(--card);border-radius:32px;padding:.7rem 1rem;box-shadow:0 4px 14px #2e1f2b33}
+.st-key-askcard{flex-direction:row!important;align-items:center;gap:.9rem;position:relative;overflow:hidden;background:linear-gradient(120deg,#4a2545 30%,#6b3462);color:var(--card);border-radius:32px;padding:.7rem 1rem;box-shadow:0 14px 28px -14px #4a2545b3}
+.st-key-askcard::after{content:"";position:absolute;right:-3.2rem;bottom:-4.4rem;width:12rem;height:12rem;background:var(--card);opacity:.07;-webkit-mask:var(--ring-two) center/contain no-repeat;mask:var(--ring-two) center/contain no-repeat;pointer-events:none}
 .st-key-askcard>div:has([data-testid="stAudioInput"]){flex:none!important;width:auto!important}
 .st-key-askcard>div:not(:has([data-testid="stAudioInput"])){flex:1 1 0!important;min-width:0;width:auto!important}
 .talk{font-size:min(1.4rem,7.2vw);font-weight:600;line-height:1.2}
@@ -120,7 +121,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 .row{display:flex;align-items:center;gap:.9rem;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:.8rem 1rem;margin-bottom:.5rem}
 .row div{flex:1;min-width:0}
 .row b{display:block;font-size:1.15rem;font-weight:600;line-height:1.3;overflow-wrap:break-word}
-.row i{font-style:normal;white-space:nowrap}
+.row .soft{display:flex;flex-wrap:wrap;column-gap:.6rem}.row i{font-style:normal;white-space:nowrap}
 .row.due{background:var(--live-tint);border-color:var(--live)}
 
 /* the bar: places to go and help, always on screen and never moving */
@@ -146,7 +147,14 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 .call{display:block;text-align:center;background:var(--primary);color:var(--card)!important;text-decoration:none!important;font-size:1.25rem;font-weight:600;border-radius:24px;padding:.9rem;min-height:72px;box-shadow:0 2px 0 #2e1f2b40}
 /* Memory Lens fills everything above the bar (--bar is the bar's height) */
 .st-key-people_page{--bar:calc(8.9rem + env(safe-area-inset-bottom));position:fixed;inset:0 0 var(--bar);z-index:1;width:100%!important}
-.st-key-people_page iframe{display:block;width:100vw!important;height:calc(100vh - var(--bar))!important;height:calc(100dvh - var(--bar))!important;border:0}
+.st-key-photos_page{--bar:5rem;position:fixed;inset:0 0 var(--bar);z-index:1;width:100%!important}
+.st-key-photosbar{position:fixed;left:0;right:0;bottom:0;z-index:999;width:100%!important;align-items:center;background:var(--card);box-shadow:0 -2px 14px #2e1f2b24;padding:.7rem 1rem calc(.7rem + env(safe-area-inset-bottom))}
+.st-key-photosbar>div{max-width:720px;width:100%!important}
+/* a family's reply, shown above the bar while Memory Lens is open */
+.st-key-overlay{position:fixed;left:0;right:0;bottom:calc(8.9rem + env(safe-area-inset-bottom));z-index:998;width:100%!important;align-items:center;pointer-events:none}
+.st-key-overlay .st-key-family{pointer-events:auto;max-width:640px;margin:0 auto;padding:.8rem;background:var(--bg);border-radius:32px 32px 0 0;box-shadow:0 -4px 24px #2e1f2b40}
+.st-key-overlay .st-key-family .answer{padding:1rem}.st-key-overlay .st-key-family .answer .ring{width:3.4rem;height:3.4rem;margin-bottom:.4rem}
+:is(.st-key-people_page,.st-key-photos_page) iframe{display:block;width:100vw!important;height:calc(100vh - var(--bar))!important;height:calc(100dvh - var(--bar))!important;border:0}
 
 @media(prefers-reduced-motion:no-preference){
 .answer,.helpmsg{animation:show .3s cubic-bezier(.2,.8,.2,1)}@keyframes show{from{opacity:0}}
@@ -169,5 +177,12 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 .st-key-helpbar{flex-direction:row!important;justify-content:center;padding:.4rem 1rem}
 .st-key-helpbar>*{width:auto!important}.st-key-helpbar>.st-key-places,.st-key-helpbar>div:has(.st-key-places){flex:0 1 740px!important;width:740px!important}
 .st-key-helpbar .st-key-help{flex:none;width:260px!important}.st-key-help button[kind^="primary"]{min-height:4.4rem}.st-key-places button{min-height:4.4rem}
-.st-key-people_page{--bar:5.46rem}.block-container{padding-bottom:8rem}
+.st-key-people_page{--bar:5.46rem}.st-key-overlay{bottom:5.46rem}.block-container{padding-bottom:8rem}
 }
+/* depth: things you read sit on soft cards, things you press sit a little higher */
+.answer{box-shadow:var(--lift)}.row{border-color:transparent;box-shadow:var(--lift)}.row.due{border-color:var(--live)}
+.st-key-ideas button{border-color:transparent;box-shadow:var(--lift)}
+[data-testid="stExpander"] details{border-color:transparent;box-shadow:var(--lift)}
+.st-key-more{margin-top:.5rem}.part{margin-top:1.1rem}
+/* on a phone the words matter more than the ring, so the ring makes room for them */
+@media(max-width:560px){.answer{padding:1.1rem 1.2rem 1.3rem}.answer:is(.two,.open,.yes,.told)>.ring{width:4.6rem;height:4.6rem;margin-bottom:.5rem}}

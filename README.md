@@ -14,7 +14,20 @@ Missed-task alerts and the 9 PM summary run inside the app. If the app will be o
 
 The caregiver page opens from the "Caregiver" button at the top right.
 The bar at the bottom is the same on every patient screen. "My people", "Who is with me?" and "Practice names" open
-Memory Lens (`memory-lens/dist`) inside the app; nothing else needs to run. Its family photos and voices stay in that browser. Colours and layout are in `style.css`.
+Memory Lens (`memory-lens/dist`) inside the app; nothing else needs to run. Its family photos and voices stay in that
+browser, so add them on the phone or tablet the patient uses: caregiver page > Family > Open photos.
+
+The caregiver page has four tabs: Today, Schedule, Family and Settings. Questions and calls for help stay above them.
+
+## One private link per family
+Everyone who opens the plain address shares one day. "Private space for your family" makes a separate one with its own
+link, PIN, alerts and saved answers, stored in `families/`. The link is the only way back, and anyone who has it can see
+the day, so share it only with the family. Five wrong PINs in a row mean waiting five minutes.
+The settings above (`CARETAKER_PIN` and so on) apply only to the plain address.
+
+## Keep a copy
+Settings > Keep a copy downloads the schedule, answers, recordings and details as one file, and can bring them back,
+also into a new private space. The PIN and the Memory Lens photos are not in it.
 
 ## Put it online (demo only, made-up data)
 On share.streamlit.io create an app from this repository, branch `main`, file `app.py`.
@@ -25,18 +38,22 @@ Under Advanced settings > Secrets, paste (at the top level, not under a [section
     CARETAKER_NAME = "Sarah"
 
 Do set these online. Without CARETAKER_PIN the first visitor can choose the PIN, and a PIN chosen on the page is lost
-if the host erases saved data. Everyone with the link shares one schedule. The host can erase saved data when it restarts the app, and an app
-nobody visits goes to sleep, which stops alerts until someone opens it.
+if the host erases saved data. The host can erase saved data when it restarts the app
+(download a copy now and then), and an app nobody visits goes to sleep, which stops alerts until someone opens it.
 
 ## When it doesn't know
 The question appears on the caregiver page under "Waiting for your answer". The reply shows on the patient's screen
 within about 10 seconds, only on the same day, and goes away if the task is undone.
 "Answers in your voice" holds the family's own answers to questions that come up often. Matching is strict, and
-medicine questions are never answered this way. These recordings are stored in `buddy.db`, where the app runs.
+medicine questions are never answered this way. Tick "Give this answer every time they ask" to save a reply there.
+"Reminders in your voice" plays the caregiver's recording when a task is due. A reminder is spoken again every 10 minutes
+until it is answered. Recordings are stored with the schedule, where the app runs.
 
 ## Alerts
 Install the ntfy app on the caretaker's phone and subscribe to the name shown under "Your details and alerts" (or your NTFY_TOPIC).
-"I need help" tells the patient a message was sent only when it really was.
+"I need help" tells the patient a message was sent only when it really was. The call also shows at the top of the caregiver
+page. Tapping "I'm on my way" or "I'm calling you" there shows it on the patient's screen within seconds.
+Tapping an alert opens the caregiver page. That link, with the family's code, passes through ntfy.
 Until alerts are turned on, no alerts go out, and the caregiver page says so.
 Anyone who knows the topic name can read it, so keep it secret.
 
