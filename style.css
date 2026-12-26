@@ -255,3 +255,5 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 .st-key-gethome button{gap:.6rem;background:var(--card)}.st-key-gethome button::before{content:"";width:1.4rem;height:1.4rem;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11l9-8 9 8M5 9.500V21h14V9.500M10 21v-6h4v6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11l9-8 9 8M5 9.500V21h14V9.500M10 21v-6h4v6'/%3E%3C/svg%3E") center/contain no-repeat}
 .st-key-gethome button>div{flex:none!important;width:auto!important}
 .share{margin-top:0}
+/* "Back to my day" under an answer: easy to find, but quieter than the answer's own buttons */
+.st-key-answer_back .stButton button{background:none;border-color:transparent;box-shadow:none}.st-key-answer_back button p{font-size:1.1rem;font-weight:700}

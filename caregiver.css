@@ -54,3 +54,6 @@ h1{font-size:1.75rem!important;font-weight:700!important}.block-container h2{fon
 .st-key-pattern_days button{min-height:44px;padding:.3rem 1rem;background:var(--card);border-color:var(--line)}.st-key-pattern_days button[aria-checked="true"],.st-key-pattern_days button[kind$="Active"]{background:var(--primary);color:#fff;border-color:var(--primary)}
 [data-testid="stVegaLiteChart"]{background:var(--card);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
 [data-testid="InputInstructions"]{display:none}  /* it covered long words in the box */
+/* The way back stays in sight on long pages */
+:is(.st-key-topbar,[data-testid="stLayoutWrapper"]:has(>.st-key-topbar)){position:sticky;top:0;z-index:20;background:var(--bg)}
+.st-key-topbar{padding:.5rem 0}
