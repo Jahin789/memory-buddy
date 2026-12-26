@@ -1,10 +1,6 @@
 /* Memory Buddy look. The same tokens are used in memory-lens/dist/style.css. */
-@font-face{font-family:"Hind Siliguri";font-weight:400;font-display:swap;src:url("app/static/fonts/hind-siliguri-bengali-400-normal.woff2") format("woff2");unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+200C-200D,U+20B9,U+25CC}
-@font-face{font-family:"Hind Siliguri";font-weight:600;font-display:swap;src:url("app/static/fonts/hind-siliguri-bengali-600-normal.woff2") format("woff2");unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+200C-200D,U+20B9,U+25CC}
-@font-face{font-family:"Anek Bangla";font-weight:100 800;font-display:swap;src:url("app/static/fonts/anek-bangla-bengali-wght-normal.woff2") format("woff2");unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+200C-200D,U+20B9,U+25CC}
-@font-face{font-family:"Hind Siliguri";font-weight:400;font-display:swap;src:url("app/static/fonts/hind-siliguri-latin-400-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-200B,U+2010-206F,U+20AC,U+2122}
-@font-face{font-family:"Hind Siliguri";font-weight:600;font-display:swap;src:url("app/static/fonts/hind-siliguri-latin-600-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-200B,U+2010-206F,U+20AC,U+2122}
-@font-face{font-family:"Anek Bangla";font-weight:100 800;font-display:swap;src:url("app/static/fonts/anek-bangla-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-200B,U+2010-206F,U+20AC,U+2122}
+@font-face{font-family:"Nunito";font-weight:200 1000;font-display:swap;src:url("app/static/fonts/nunito-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF}
+@font-face{font-family:"Nunito";font-weight:200 1000;font-display:swap;src:url("app/static/fonts/nunito-latin-wght-normal.woff2") format("woff2")}
 :root{
 /* Six colours, one meaning each. See design/DESIGN.md */
 --primary:#4a2545;   /* you can press this */
@@ -16,10 +12,10 @@
 --yes-tint:#e6eeda;--open-tint:#e2e7f6;--two-tint:#d9ecef;--live-tint:#f6e3f0;
 /* patient screens: peach. The caregiver page swaps these for slate. */
 --bg:#fff4e8;--card:#fffcf8;--line:#e8d5c1;--ink:#2e1f2b;--soft:#544350;
---font:"Hind Siliguri",system-ui,sans-serif;
+--font:"Nunito",system-ui,sans-serif;
 /* the bottom bar's height, used by everything that sits above it. --badge is the strip kept free for the badges
    that Streamlit's own hosting lays over the lower right corner (set in app.py) */
---badge:0px;--bar:calc(6.95rem + max(var(--badge),env(safe-area-inset-bottom)));
+--badge:0px;--bar:calc(7.1rem + max(var(--badge),env(safe-area-inset-bottom)));
 --shadow:0 1px 3px #2e1f2b1f;--lift:0 1px 2px #2e1f2b14,0 10px 24px -10px #2e1f2b2e;
 --ring-yes:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='%23000' stroke='none' fill-rule='evenodd' d='M60 6a54 54 0 1 0 0 108A54 54 0 1 0 60 6zM34.500 65.5l5.700-6.600L53 70.500 79.500 41.5l6.700 6L53.700 83.5z'/%3E%3C/svg%3E");
 --ring-told:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none' stroke='%23000'><circle cx='60' cy='60' r='47' stroke-width='12'/></svg>");
@@ -42,17 +38,17 @@ html{font-size:22px}
 [data-testid="stMarkdownContainer"]{margin-bottom:0!important;font-size:1rem}
 [data-testid="stMarkdownContainer"] p{font-size:inherit;line-height:1.6}
 [data-testid="stCaptionContainer"],[data-testid="stCaptionContainer"] p{font-size:1rem!important;color:var(--soft)!important;opacity:1}
-h1{font-size:min(1.9rem,12vw)!important;line-height:1.2!important;font-weight:600!important;letter-spacing:-.01em!important;padding:.3rem 0 0!important}
-.block-container h2{font-size:1.45rem!important;font-weight:600!important;letter-spacing:-.01em!important;padding:.9rem 0 .3rem!important}
-h3{font-size:1.25rem!important;font-weight:600!important;line-height:1.3!important}
+h1{font-size:min(1.9rem,12vw)!important;line-height:1.2!important;font-weight:700!important;letter-spacing:-.01em!important;padding:.3rem 0 0!important}
+.block-container h2{font-size:1.45rem!important;font-weight:700!important;letter-spacing:-.01em!important;padding:.9rem 0 .3rem!important}
+h3{font-size:1.25rem!important;font-weight:700!important;line-height:1.3!important}
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var(--live)!important;outline-offset:4px;box-shadow:none!important}
 .soft{color:var(--soft)}
 .date{color:var(--soft)}
 
 /* buttons: aubergine always means "you can press this" */
 .stButton button,.stFormSubmitButton button{min-height:3.3rem;border-radius:24px;border:2px solid var(--primary);background:var(--card);color:var(--primary);transition:transform .1s}
-.stButton button p,.stFormSubmitButton button p{font-size:1.15rem;font-weight:600;line-height:1.25!important}
-.stButton button:hover,.stFormSubmitButton button:hover{border-color:var(--primary);color:var(--primary);background:var(--live-tint)}
+.stButton button p,.stFormSubmitButton button p{font-size:1.15rem;font-weight:700;line-height:1.25!important}
+@media(hover:hover){.stButton button:hover,.stFormSubmitButton button:hover{border-color:var(--primary);color:var(--primary);background:var(--live-tint)}} /* on a phone it would stay after a tap */
 :is(.stButton,.stFormSubmitButton) button[kind^="primary"]{background:var(--primary);color:var(--card);box-shadow:0 2px 0 #2e1f2b40}
 :is(.stButton,.stFormSubmitButton) button[kind^="primary"]:hover{background:#5d3357;color:var(--card)}
 :is(.stButton,.stFormSubmitButton) button:active{transform:scale(.98);box-shadow:none}
@@ -61,7 +57,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 .st-key-topbar{align-items:center;justify-content:space-between;flex-wrap:nowrap!important}
 .st-key-topbar .stButton button{min-height:48px;padding:.1rem .8rem;border-radius:16px}
 .st-key-topbar .stButton button p{font-size:1rem}
-.brand{display:flex;align-items:center;gap:.45rem;font-weight:600;font-size:1.1rem;white-space:nowrap}
+.brand{display:flex;align-items:center;gap:.45rem;font-weight:700;font-size:1.1rem;white-space:nowrap}
 .brand .ring{width:1.7rem;height:1.7rem;background:var(--primary)}
 
 /* now: one sentence, one question */
@@ -69,7 +65,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 .now{text-align:center}
 .now .ring{width:5rem;height:5rem;margin:0 auto .7rem}
 .now small{display:block;font-size:1.1rem;color:var(--soft)}
-.now b{display:block;font-size:min(1.65rem,11vw);line-height:1.25;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+.now b{display:block;font-size:min(1.65rem,11vw);line-height:1.25;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
 .now.slim{display:flex;align-items:center;gap:1rem;text-align:left}.now.slim .ring{width:3rem;height:3rem;margin:0}.now.slim b{font-size:1.3rem}.now.slim small{font-size:1rem}
 .st-key-now:has(.slim){padding:1rem 1.1rem}
 .st-key-more{gap:.6rem;padding-top:.4rem}.st-key-ideas{gap:.5rem}.st-key-ideas button{min-height:56px;border-width:1px;border-radius:28px}.st-key-ideas button p{font-size:1rem;font-weight:400}
@@ -77,12 +73,12 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 .st-key-now:has(.ring.now){background:var(--live-tint);border:3px solid var(--live)}
 .st-key-now:has(.ring.later){background:var(--two-tint);border-color:transparent}.now .ring.later{background:var(--two)}
 .st-key-now:has(.ring.yes){background:var(--yes-tint);border-color:transparent}
-.now.slim .ring.now{width:3.6rem;height:3.6rem}.now.slim:has(.ring.now) b{font-size:min(1.5rem,8vw)}.st-key-now .ask{font-weight:600}
+.now.slim .ring.now{width:3.6rem;height:3.6rem}.now.slim:has(.ring.now) b{font-size:min(1.5rem,8vw)}.st-key-now .ask{font-weight:700}
 .warn{line-height:1.4}
 .ask{text-align:center;font-size:1.1rem}
 
 /* the answer is the most important thing on the screen */
-.answer{border-radius:32px;padding:1.6rem 1.2rem;text-align:center;font-size:min(1.45rem,9.5vw);font-weight:600;line-height:1.35;overflow-wrap:anywhere;text-wrap:balance;background:var(--card);border:1px solid var(--line)}
+.answer{border-radius:32px;padding:1.6rem 1.2rem;text-align:center;font-size:min(1.45rem,9.5vw);font-weight:700;line-height:1.35;overflow-wrap:anywhere;text-wrap:balance;background:var(--card);border:1px solid var(--line)}
 .answer .ring{width:8rem;height:8rem;margin:0 auto 1rem}
 .answer:is(.yes,.told){background:var(--yes-tint);border-color:transparent}.answer.open{background:var(--open-tint);border-color:transparent}
 .answer.two{background:var(--two-tint);border-color:transparent}
@@ -99,15 +95,15 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 .st-key-askcard::after{content:"";position:absolute;right:-3.2rem;bottom:-4.4rem;width:12rem;height:12rem;background:var(--card);opacity:.07;-webkit-mask:var(--ring-two) center/contain no-repeat;mask:var(--ring-two) center/contain no-repeat;pointer-events:none}
 /* a message from me, to me */
 .st-key-ownask{background:var(--card);border:1px solid var(--line);border-radius:32px;box-shadow:var(--lift);padding:1rem 1.1rem;gap:.7rem}
-.own{display:flex;align-items:center;gap:1rem}.own .ring{width:3rem;height:3rem}.own small{display:block;font-size:1rem;color:var(--soft)}.own b{display:block;font-size:1.2rem;line-height:1.35;font-weight:600}
+.own{display:flex;align-items:center;gap:1rem}.own .ring{width:3rem;height:3rem}.own small{display:block;font-size:1rem;color:var(--soft)}.own b{display:block;font-size:1.2rem;line-height:1.35;font-weight:700}
 .st-key-ownask [data-testid="stHorizontalBlock"]{flex-wrap:nowrap;gap:.6rem}.st-key-ownask [data-testid="stColumn"]{min-width:0!important;flex:1 1 0!important}.st-key-ownask .stButton button{padding-left:.3rem;padding-right:.3rem}.st-key-ownask .stButton button p{font-size:min(1.1rem,5.8vw);white-space:nowrap}
 [role="dialog"] [data-testid="stAudioInputActionButton"]:not(:first-child){width:3rem!important;min-width:3rem!important;height:3rem!important;border-radius:50%!important;border:2px solid var(--primary)!important}[role="dialog"] [data-testid="stAudioInputActionButton"]:not(:first-child) svg{width:1.8rem!important;height:1.8rem!important;color:var(--primary)!important;fill:var(--primary)!important}
-.ownq{text-align:center;font-size:1.3rem;line-height:1.35;font-weight:600;text-wrap:balance}.ownnote{text-align:center;color:var(--soft);text-wrap:balance;line-height:1.5!important}
+.ownq{text-align:center;font-size:1.3rem;line-height:1.35;font-weight:700;text-wrap:balance}.ownnote{text-align:center;color:var(--soft);text-wrap:balance;line-height:1.5!important}
 .answer.mine i{display:block;font-style:normal;margin-bottom:.6rem}.answer.mine em{display:block;font-style:normal;font-size:1rem;font-weight:400;line-height:1.6;color:var(--soft)}
 .answer.mine .ring{width:3rem!important;height:3rem!important;margin-bottom:.4rem!important}@media(max-width:420px){.own .ring{width:2.4rem;height:2.4rem}}
 .st-key-askcard>div:has([data-testid="stAudioInput"]){flex:none!important;width:auto!important}
 .st-key-askcard>div:not(:has([data-testid="stAudioInput"])){flex:1 1 0!important;min-width:0;width:auto!important}
-.talk{font-size:min(1.4rem,7.2vw);font-weight:600;line-height:1.2}
+.talk{font-size:min(1.4rem,7.2vw);font-weight:700;line-height:1.2}
 .talk span{display:block;font-size:1rem;font-weight:400;line-height:1.35;margin-top:.3rem}
 [data-testid="stAudioInput"]>div{flex-direction:column;height:auto!important;background:transparent!important;border:0!important;box-shadow:none!important;gap:.4rem;padding:.3rem 0!important}
 [data-testid="stAudioInput"]>div>*{margin:0!important}
@@ -128,22 +124,24 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 .stApp [data-baseweb="select"]{font-size:1rem}
 
 /* today's list */
-.part{font-weight:600;color:var(--soft);margin:.9rem 0 .4rem}
+.part{font-weight:700;color:var(--soft);margin:.9rem 0 .4rem}
 .row{display:flex;align-items:center;gap:.9rem;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:.8rem 1rem;margin-bottom:.5rem}
 .row div{flex:1;min-width:0}
-.row b{display:block;font-size:1.15rem;font-weight:600;line-height:1.3;overflow-wrap:break-word}
+.row b{display:block;font-size:1.15rem;font-weight:700;line-height:1.3;overflow-wrap:break-word}
 .row .soft{display:flex;flex-wrap:wrap;column-gap:.6rem}.row i{font-style:normal;white-space:nowrap}
 .row.due{background:var(--live-tint);border-color:var(--live)}
 
 /* the bar: places to go and help, always on screen and never moving */
-.st-key-helpbar{position:fixed;left:0;right:0;bottom:0;z-index:999;width:100%!important;align-items:center;gap:.35rem;height:var(--bar);box-sizing:border-box;background:var(--card);box-shadow:0 -1px 0 var(--line),0 -6px 20px -8px #2e1f2b1f;padding:.35rem 1.1rem 0}
+.st-key-helpbar{position:fixed;left:0;right:0;bottom:0;z-index:999;width:100%!important;align-items:center;gap:.55rem;height:var(--bar);box-sizing:border-box;background:var(--card);box-shadow:0 -1px 0 var(--line),0 -6px 20px -8px #2e1f2b1f;padding:.6rem 1.1rem 0}
 /* the page fades out above the bar, instead of being cut by a hard line */
 .stApp:has(.st-key-talk) .st-key-helpbar::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:1.6rem;background:linear-gradient(0deg,var(--bg),#fff4e800);pointer-events:none}
 .st-key-helpbar>div{max-width:720px;width:100%!important}
 .st-key-places{gap:0;justify-content:space-between;flex-wrap:nowrap!important}
-.st-key-places>div{flex:1 1 auto!important;min-width:0!important;width:auto!important}
-.st-key-places button{position:relative;flex-direction:column;justify-content:flex-start;height:3rem;min-height:3rem;padding:.25rem 0 0;border:0;border-radius:18px;background:transparent;box-shadow:none;gap:.2rem}
-.st-key-places button p{font-size:min(1rem,5.2vw);line-height:1.2!important;letter-spacing:-.02em;white-space:nowrap}
+.st-key-helpbar>.st-key-places,.st-key-helpbar>div:has(>.st-key-places){width:calc(100% + .9rem)!important;max-width:calc(720px + .9rem)} /* four equal columns, so the icons are evenly spaced */
+.st-key-places>div{flex:1 1 0!important;min-width:0!important;width:auto!important}
+.st-key-places button{position:relative;flex-direction:column;justify-content:flex-start;height:2.85rem;min-height:2.85rem;padding:.2rem 0 0;border:0;border-radius:18px;background:transparent;box-shadow:none;gap:.3rem;overflow:visible}
+.st-key-places button:is(:hover,:focus,:active){background:transparent}@media(hover:hover){[class*="st-key-place_"]:not([class*="_here"]) button:hover{background:var(--live-tint)}}
+.st-key-places button p{font-size:min(.95rem,4.9vw);font-weight:600;line-height:1.2!important;white-space:nowrap;color:var(--soft)}[class*="st-key-place_"][class*="_here"] button p{font-weight:800;color:var(--primary)}
 .st-key-places button::before,.st-key-help button::before{content:"";flex:none;width:1.3rem;height:1.3rem;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
 [class*="st-key-place_day"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.300 17.700l-1.400 1.400M19.100 4.900l-1.400 1.400'/%3E%3C/svg%3E")}
 [class*="st-key-place_album"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.900M16 3.100a4 4 0 0 1 0 7.800'/%3E%3C/svg%3E")}
@@ -152,15 +150,15 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 .st-key-help{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.300 21a2 2 0 0 0 3.400 0'/%3E%3C/svg%3E")}
 /* where you are: the icon sits in a solid pill, so it does not rely on a pale colour */
 [class*="st-key-place_"][class*="_here"] button::before{background:var(--card);z-index:1}
-[class*="st-key-place_"][class*="_here"] button::after{content:"";position:absolute;top:.1rem;left:50%;width:2.9rem;height:1.6rem;margin-left:-1.45rem;border-radius:99px;background:var(--primary)}
-.st-key-help button[kind^="primary"]{height:2.8rem;min-height:2.8rem;gap:.6rem}.st-key-help button p{font-size:1.3rem}
+[class*="st-key-place_"][class*="_here"] button::after{content:"";position:absolute;top:.05rem;left:50%;width:2.9rem;height:1.6rem;margin-left:-1.45rem;border-radius:99px;background:var(--primary)}
+.st-key-help button[kind^="primary"]{height:2.6rem;min-height:2.6rem;gap:.6rem;border-radius:99px}.st-key-help button p{font-size:1.2rem}
 .st-key-help button{justify-content:center}.st-key-help button>div{flex:none!important;width:auto!important}
 [role="dialog"]{background:var(--bg)!important;color:var(--ink)!important;border-radius:32px!important;font-family:var(--font)}
-.helpmsg{text-align:center;font-size:min(1.4rem,9vw);font-weight:600;line-height:1.35;text-wrap:balance;border-radius:24px;padding:1rem .8rem}
+.helpmsg{text-align:center;font-size:min(1.4rem,9vw);font-weight:700;line-height:1.35;text-wrap:balance;border-radius:24px;padding:1rem .8rem}
 .helpmsg .ring{width:4.6rem;height:4.6rem;margin:0 auto .5rem}
 .helpmsg small{display:block;font-size:1rem;font-weight:400;margin-bottom:.4rem}
 .helpmsg.two{background:var(--two-tint)}.helpmsg.open{background:var(--open-tint)}
-.call{display:block;text-align:center;background:var(--primary);color:var(--card)!important;text-decoration:none!important;font-size:1.25rem;font-weight:600;border-radius:24px;padding:.9rem;min-height:72px;box-shadow:0 2px 0 #2e1f2b40}
+.call{display:block;text-align:center;background:var(--primary);color:var(--card)!important;text-decoration:none!important;font-size:1.25rem;font-weight:700;border-radius:24px;padding:.9rem;min-height:72px;box-shadow:0 2px 0 #2e1f2b40}
 /* Memory Lens fills everything above the bar (--bar is the bar's height) */
 .st-key-people_page{position:fixed;inset:0 0 var(--bar);z-index:1;width:100%!important}
 .st-key-photos_page{--bar:calc(5rem + var(--badge));position:fixed;inset:0 0 var(--bar);z-index:1;width:100%!important}
@@ -192,7 +190,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 @media(min-width:760px){ /* one row on a computer or tablet */
 .st-key-helpbar{flex-direction:row!important;justify-content:center;align-items:flex-start;gap:1rem;padding:.5rem 1rem 0}
 .st-key-helpbar>*{width:auto!important}.st-key-helpbar>.st-key-places,.st-key-helpbar>div:has(.st-key-places){flex:0 1 444px!important;width:444px!important}
-.st-key-helpbar .st-key-help{flex:none;width:210px!important}.st-key-help button[kind^="primary"]{height:3rem;min-height:3rem;gap:.5rem}.st-key-help button p{font-size:1.15rem;white-space:nowrap}
+.st-key-helpbar .st-key-help{flex:none;width:210px!important}.st-key-help button[kind^="primary"]{height:2.85rem;min-height:2.85rem;gap:.5rem}.st-key-help button p{font-size:1.15rem;white-space:nowrap}
 :root{--bar:calc(4rem + var(--badge))}.block-container{padding-bottom:8rem}
 }
 /* depth: things you read sit on soft cards, things you press sit a little higher */
@@ -207,3 +205,8 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 .helpmsg{font-size:min(1.25rem,8vw);padding:.8rem .7rem}.helpmsg .ring{width:3.4rem;height:3.4rem}.helpmsg small{margin-bottom:.2rem}
 .call{min-height:3rem;padding:.6rem}}
 @media(max-width:560px) and (max-height:720px){.helpmsg .ring{display:none}.helpmsg,.call{font-size:1.1rem}}
+/* small phones: keep the date on one line, and air around the title and the two answers */
+.date{font-size:min(1rem,5.4vw)}.date span{display:inline-block}
+@media(max-width:400px){.st-key-topbar .brand{font-size:min(.9rem,5vw)}.st-key-topbar button{padding-left:.6rem;padding-right:.6rem}.st-key-topbar button p{font-size:1rem}.st-key-now .stButton button p{font-size:min(1.1rem,6vw)}}
+/* Streamlit's extra line height pushed button text about 3px too low */
+:is(.stButton,.stFormSubmitButton,.stDownloadButton) button [data-testid="stMarkdownContainer"]{display:flex;justify-content:center;line-height:1!important}
