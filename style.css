@@ -218,3 +218,6 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 .homecard b{display:block;font-size:1.45rem;line-height:1.3;overflow-wrap:anywhere}.homecard .num{display:block;font-size:1.3rem;letter-spacing:.03em}
 .share{display:block;width:100%;min-height:64px;margin-top:.8rem;border-radius:24px;border:2px solid var(--primary);background:var(--card);color:var(--primary);font:inherit;font-size:1.15rem;font-weight:700;cursor:pointer}
 .share:disabled{opacity:.6}.sharenote{text-align:center;margin:.5rem 0 0;font-size:1rem}
+
+/* Phones in dark mode must not invert the calm colours: this page has only a light design. */
+:root{color-scheme:only light}

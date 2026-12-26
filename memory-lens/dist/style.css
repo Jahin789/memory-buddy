@@ -138,3 +138,6 @@ main{padding:8px 16px 25px}.intro{padding:26px 22px}.intro-art{display:none}.int
 .practice-names button+button{margin-top:0}
 .inside .practice-photo{aspect-ratio:auto;height:clamp(110px,23vh,300px);width:auto;max-width:100%}
 @media(max-width:560px){.inside #practice .section-head p{display:none}.inside #practice .section-head{margin-bottom:10px}.inside #practice .result{padding:14px 18px 18px}.inside .practice-names{gap:12px}}
+
+/* Phones in dark mode must not invert the calm colours: this page has only a light design. */
+:root{color-scheme:only light}
