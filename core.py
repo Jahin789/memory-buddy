@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 import requests
 import phrases
 
+LOADED = datetime.now().timestamp()  # app.py loads this file again when it is newer on disk
 TZ = ZoneInfo("Asia/Dhaka")
 KINDS = {
     "meal": {"breakfast", "lunch", "dinner", "snack", "snacks", "eat", "ate", "eaten", "food", "kheyechi", "khaisi"},
@@ -46,8 +47,10 @@ def normalize(text):
 # ---------- one space per family ----------
 # The plain address uses buddy.db. A private space has its own link (?family=code) and its own file.
 MAX_FAMILIES = 500
-who = lambda: ""  # app.py replaces this with "the family whose link is open"
-_only = threading.local()
+# app.py replaces `who` with "the family whose link is open". All three survive loading this file again, so a page that is
+# open at that moment never falls back to the shared day.
+who = globals().get("who") or (lambda: "")
+_only = globals().get("_only") or threading.local()
 
 def space():
     code = getattr(_only, "code", None)
@@ -296,7 +299,7 @@ def notify_once(key, msg):
     if new:
         notify(msg)
 
-SENDING = threading.Lock()  # the app and its watcher share a process: never send the same alert twice
+SENDING = globals().get("SENDING") or threading.Lock()  # the app and its watcher share a process: never send the same alert twice
 
 def flush():
     """Send waiting alerts, calls for help first. Failed ones stay queued and are retried."""
