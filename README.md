@@ -27,6 +27,12 @@ Under Advanced settings > Secrets, paste (at the top level, not under a [section
 Everyone with the link shares one schedule. The host can erase saved data when it restarts the app, and an app
 nobody visits goes to sleep, which stops alerts until someone opens it.
 
+## When it doesn't know
+The question appears on the caregiver page under "Waiting for your answer". The reply shows on the patient's screen
+within about 10 seconds, only on the same day, and goes away if the task is undone.
+"Answers in your voice" holds the family's own answers to questions that come up often. Matching is strict, and
+medicine questions are never answered this way. These recordings are stored in `buddy.db`, where the app runs.
+
 ## Alerts
 Install the ntfy app on the caretaker's phone and subscribe to the same topic.
 "I need help" tells the patient a message was sent only when it really was.

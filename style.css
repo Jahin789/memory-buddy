@@ -74,6 +74,9 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 .answer{border-radius:32px;padding:1.6rem 1.2rem;text-align:center;font-size:min(1.45rem,9.5vw);font-weight:600;line-height:1.35;overflow-wrap:anywhere;text-wrap:balance;background:var(--card);border:1px solid var(--line)}
 .answer .ring{width:8rem;height:8rem;margin:0 auto 1rem}
 .answer:is(.yes,.told){background:var(--yes-tint);border-color:transparent}.answer.open{background:var(--open-tint);border-color:transparent}
+.answer.two{background:var(--two-tint);border-color:transparent}
+.answer small{display:block;font-size:1rem;font-weight:400;margin-bottom:.4rem}
+.st-key-family{gap:.6rem;scroll-margin-top:1rem}.st-key-family .answer .ring{width:6rem;height:6rem}
 .answer.open .ring{width:9.5rem;height:9.5rem}
 .answer:has(br) .ring{width:4.5rem;height:4.5rem;margin-bottom:.6rem}.answer:has(br){font-size:min(1.3rem,8.5vw)}
 .st-key-answer{scroll-margin-top:1rem}.st-key-answer:not(:has(.answer)){display:none}

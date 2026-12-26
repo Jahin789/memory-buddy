@@ -33,9 +33,11 @@ def ring(kind):
 
 def answer_ring(text):
     """Pick the ring for an answer. If any part is unknown, the ring stays open."""
+    if text.startswith((f"{core.FAMILY} says: ", f"{core.FAMILY} told me at ")):
+        return "two"
     if core.IDK in text or "no record" in text:
         return "open"
-    if re.match(r"(Yes\. )?You told me|Thank you\. I've noted|Okay, I've noted", text):
+    if re.match(r"Yes\. |You told me|Thank you\. I've noted|Okay, I've noted", text):
         return "yes" if all(line.startswith("Yes. ") for line in text.split("\n\n")) else "told"
     return ""
 
@@ -51,6 +53,13 @@ def speak(text):
     except Exception:
         st.caption("Voice isn't available right now.")
 
+def bring_into_view(key):
+    """Scroll to something new, however far down the page the person is."""
+    st.html(f"""<script>/* {os.urandom(8).hex()} makes it run every time */
+        setTimeout(() => document.querySelector(".st-key-{key}")?.scrollIntoView({{block: "start",
+            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}}), 250)
+        </script>""", unsafe_allow_javascript=True)
+
 def state(t):
     """'done', 'due' (now), 'late' (its time passed, nothing recorded) or 'later'."""
     past = core.now_minutes() - core.minutes(t["time"])
@@ -58,10 +67,19 @@ def state(t):
         return "done"
     return "later" if past < 0 else "due" if past <= LATE else "late"
 
-def set_answer(text, task=None):
-    st.session_state.answer, st.session_state.pending = text, task
+def set_answer(text, task=None, voice=None):
+    """`voice` is the id of a saved answer that was recorded by the family."""
+    st.session_state.answer, st.session_state.pending, st.session_state.voice = text, task, voice
     st.session_state.say = text
-    st.session_state.answered_at = core.last_undo()
+    st.session_state.answered_at = core.last_change()
+
+def say_again():
+    st.session_state.say = st.session_state.answer
+
+def respond(text):
+    answer, task = core.reply(text)
+    saved = core.find_saved(text)
+    set_answer(answer, task, saved["id"] if saved and saved["has_voice"] else None)
 
 def yes_or_unsure(task, key):
     """The two big answers to "did you do it?". Used by the reminder and after speaking."""
@@ -72,14 +90,39 @@ def yes_or_unsure(task, key):
         st.rerun()
     if unsure.button("Not sure", key=f"unsure_{key}", width="stretch"):
         core.notify_once(f"unsure-{task['id']}", f"Patient was unsure about {task['name']}")
+        core.ask_family(f"Did I finish {task['name']}?", task["id"])
         extra = " Don't take it until you've asked." if task["kind"] == "medicine" else ""
         set_answer(core.IDK + extra)
         st.rerun()
 
 def outdated():
-    """True when the caregiver has undone something since the answer on the screen was given."""
+    """True when the caregiver has undone or answered something since the answer on the screen was given."""
     return (st.session_state.get("answer") and not st.session_state.get("pending")
-            and st.session_state.get("answered_at") != core.last_undo())
+            and st.session_state.get("answered_at") != core.last_change())
+
+@st.fragment(run_every="10s")
+def family_reply():
+    """When the caregiver answers a question, it appears here by itself and stays until it is put away."""
+    if outdated():
+        st.rerun()  # clears the old "I don't know"; both buttons below use callbacks, so no tap is lost
+    new = core.new_reply()
+    if not new:
+        return
+    text = f"{core.FAMILY} says: {new['reply']}"
+    with st.container(key="family"):
+        show(f"<div class='answer two' role='status'>{ring('two')}<small>You asked: {html.escape(new['q'])}</small>"
+             f"{html.escape(text)}</div>")
+        heard = f"heard_{new['id']}"
+        first = heard not in st.session_state
+        st.button("Hear it again", key=f"hear_{new['id']}", width="stretch",
+                  on_click=st.session_state.update, args=({heard: False},))
+        st.button("Thank you", key=f"thanks_{new['id']}", type="primary", width="stretch",
+                  on_click=core.close_question, args=(new["id"],))
+        if not st.session_state.get(heard):
+            st.session_state[heard] = True
+            speak(text)
+        if first:
+            bring_into_view("family")
 
 @st.fragment(run_every="60s")
 def now_card():
@@ -149,6 +192,7 @@ def patient():
     st.title("Good morning" if hour < 12 else "Good afternoon" if hour < 17 else "Good evening", anchor=False)
     if outdated():
         st.session_state.answer = None
+    family_reply()
     now_card()
 
     with st.container(key="talk"):
@@ -161,7 +205,7 @@ def patient():
                 r = sr.Recognizer()
                 with sr.AudioFile(clip) as source:
                     heard = r.recognize_google(r.record(source), language="en-US")
-                set_answer(*core.reply(heard))
+                respond(heard)
             except Exception as e:
                 print("Voice error:", e)
                 set_answer("Sorry, I didn't catch that. Please try again.")
@@ -170,24 +214,27 @@ def patient():
             with st.form("talk_form", clear_on_submit=True, border=False):
                 text = st.text_input("Type here")
                 if st.form_submit_button("Send", width="stretch") and text.strip():
-                    set_answer(*core.reply(text.strip()))
+                    respond(text.strip())
                     st.rerun()
         with box:
             if st.session_state.get("answer"):
                 kind = answer_ring(st.session_state.answer)
                 safe = html.escape(st.session_state.answer).replace("\n", "<br>")
                 show(f"<div class='answer {kind}' role='status'>{ring(kind) if kind else ''}{safe}</div>")
+                if st.session_state.get("voice"):
+                    st.button("Hear it again", key="again", width="stretch", on_click=say_again)
             task = st.session_state.get("pending")
             if task:
                 st.subheader(f"Did you finish {task['name']} ({nice(task['time'])})?", anchor=False)
                 yes_or_unsure(task, "pending")
             if st.session_state.get("say"):
-                speak(st.session_state.pop("say"))
-                # Bring a new answer into view, however far down the page the person is.
-                st.html(f"""<script>/* {os.urandom(8).hex()} makes it run for every answer */
-                    setTimeout(() => document.querySelector(".st-key-answer")?.scrollIntoView({{block: "start",
-                        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}}), 250)
-                    </script>""", unsafe_allow_javascript=True)
+                said, voice = st.session_state.pop("say"), st.session_state.get("voice")
+                recording = core.voice_of(voice) if voice else None
+                if recording:
+                    st.audio(recording, format="audio/wav", autoplay=True)  # the family's own voice
+                else:
+                    speak(said)
+                bring_into_view("answer")
 
     today_list()
     with st.container(key="people"):
@@ -214,6 +261,56 @@ def row(icon, title, note, pill="", needs=False):
     return (f"<div class='row{' needs' if needs else ''}'>{icon}<div><b>{html.escape(title)}</b><span class='stamp'>{html.escape(note)}</span></div>"
             + (f"<span class='pill'>{pill}</span>" if pill else "") + "</div>")
 
+@st.fragment(run_every="15s")
+def questions():
+    """What the patient asked and the app could not answer. A reply appears on the patient's screen."""
+    waiting = core.open_questions()
+    if not waiting:
+        return
+    st.header("Waiting for your answer", anchor=False)
+    for q in waiting:
+        i = q["id"]
+        with st.container(key=f"question_{i}"):
+            show(row(ring("open"), q["q"], f"Asked at {nice(q['asked'])}"))
+            if q["task"]:
+                yes, no = st.columns(2)
+                if yes.button("Yes, it's done", key=f"qyes_{i}", type="primary", width="stretch"):
+                    core.send_reply(q, f"Yes, {q['task']} is done.", done=True)
+                    st.rerun()
+                if no.button("Not yet", key=f"qno_{i}", width="stretch"):
+                    core.send_reply(q, f"Not yet. {q['task']} is not done.")
+                    st.rerun()
+            with st.form(f"qform_{i}", border=False):
+                text = st.text_input("Or write your own reply" if q["task"] else "Your reply", key=f"qtext_{i}")
+                if st.form_submit_button("Send reply", width="stretch") and text.strip():
+                    core.send_reply(q, text)
+                    st.rerun()
+
+def saved_answers():
+    """Questions that come up again and again, answered in the family's own words and voice."""
+    st.header("Answers in your voice", anchor=False)
+    show("<p class='soft'>For questions that come up again and again. Memory Buddy answers with your words, "
+         "in your own voice if you record it.</p>")
+    n = st.session_state.get("saves", 0)  # new keys after each save give an empty form
+    with st.expander("Add an answer", icon=":material/add:"):
+        with st.form("save_answer", border=False):
+            q = st.text_area("The question. Put other ways of asking it on new lines", key=f"save_q{n}",
+                             placeholder="When are you coming home?\nWhat time will you be home?")
+            text = st.text_input("Your answer", key=f"save_text{n}", placeholder="I'll be home at six, after work.")
+            clip = st.audio_input("Say your answer (optional)", key=f"save_clip{n}")
+            if st.form_submit_button("Save answer", type="primary", width="stretch"):
+                problem = core.save_answer(q, text, clip.getvalue() if clip else None)
+                if problem:
+                    show(f"<div class='flag' role='alert'>{problem}</div>")
+                else:
+                    st.session_state.saves = n + 1
+                    st.rerun()
+        show("<p class='soft'>Recordings are kept with the schedule, where this app runs.</p>")
+    for a in core.saved_answers():
+        with st.container(key=f"said_answer_{a['id']}", horizontal=True):
+            show(row(ring("two"), a["q"].splitlines()[0], a["reply"] + (" · your voice" if a["has_voice"] else "")))
+            st.button("Remove", key=f"drop_{a['id']}", on_click=core.remove_answer, args=(a["id"],))
+
 def caregiver():
     with st.container(key="topbar", horizontal=True):
         show(f"<div class='brand'>{ring('two')}Memory Buddy</div>")
@@ -237,6 +334,7 @@ def caregiver():
         if not os.getenv("NTFY_TOPIC"):
             show("<div class='flag' role='alert'>Alerts are not reaching your phone, including calls for help. "
                  "Set NTFY_TOPIC and restart (see README).</div>")
+        questions()
         with st.expander("Add a task", icon=":material/add:"):
             with st.form("add", clear_on_submit=True, border=False):
                 name = st.text_input("Task name", placeholder="e.g. Lunch, Night medicine")
@@ -264,12 +362,13 @@ def caregiver():
             with st.container(key=f"said_{t['id']}", horizontal=True):
                 if t["undone_at"]:
                     at = t["undone_at"]
-                    show(row(ring("open"), t["name"], f"You undid this. They said {nice(at)}"))
+                    show(row(ring("open"), t["name"], f"You undid this. It said {nice(at)}"))
                     st.button("Put it back", key=f"back_{t['id']}", on_click=core.put_back, args=(t["id"], at))
                     continue
                 at = t["done_at"]
                 show(row(ring("yes" if t["checked"] else "told"), t["name"],
-                         f"They said {nice(at)}" + (" · you checked it" if t["checked"] else "")))
+                         f"You told them at {nice(at)}" if t["by_family"]
+                         else f"They said {nice(at)}" + (" · you checked it" if t["checked"] else "")))
                 if not t["checked"]:
                     st.button("Confirm", key=f"confirm_{t['id']}", type="primary", on_click=core.confirm,
                               args=(t["id"], at), help=f"Confirm {t['name']}")
@@ -292,6 +391,7 @@ def caregiver():
                 if st.button("Remove", key=f"remove_{t['id']}", help=f"Remove {t['name']}"):
                     core.remove_task(t["id"])
                     st.rerun()
+        saved_answers()
 
 if page == "caregiver":
     caregiver()
