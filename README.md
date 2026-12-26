@@ -1,9 +1,34 @@
 # Memory Buddy (prototype)
 A memory aid, not a medical device. Use made-up data.
 
+A calm helper for people with early dementia that only says what it actually knows, and tells the family when
+something needs them. Built for ForgeHacks 2026, track: AI for Social Good.
+
+- **Live app:** https://memory-buddy-mmq34ccpbk7z3wvsmdggtv.streamlit.app/
+- **Demo video:** VIDEO LINK HERE
+
+## What it does
+- The patient speaks or types in their own words. Gemini works out what they mean, and the answer comes only from saved
+  records. If nothing was recorded, it says so and asks the family. It never guesses about medicine.
+- Reminders, "I need help", "Help me get home" (a card a stranger can read, and location shared only when tapped).
+- Memory Lens: family photos, on-device face recognition ("Who is it?"), family voice messages, and a gentle
+  "Who is this?" practice that never says "wrong".
+- For the caregiver, behind a PIN: phone alerts, questions to answer, confirm or undo, and Patterns over 7 or 30 days
+  with a Gemini-written summary for a doctor's visit.
+
 ## Run
+Windows (in Command Prompt, in this folder):
+
+    py -m pip install -r requirements.txt
+    set GEMINI_API_KEY=your-key
+    set GEMINI_MODEL=gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite
+    py -m streamlit run app.py
+
+macOS or Linux:
+
     python3 -m venv venv && source venv/bin/activate
     pip install -r requirements.txt
+    export GEMINI_API_KEY=your-key GEMINI_MODEL=gemini-3.8-flash,gemini-3.6-flash
     streamlit run app.py
 Then tap "Set up the day". The caregiver chooses a PIN, adds tasks (or an example day), and turns on phone alerts.
 These can also be set outside the app, and then they win over the page: `CARETAKER_PIN`, `NTFY_TOPIC`,
@@ -36,6 +61,8 @@ Under Advanced settings > Secrets, paste (at the top level, not under a [section
     CARETAKER_PIN = "a-long-pin"
     NTFY_TOPIC = "a-long-random-name"
     CARETAKER_NAME = "Sarah"
+    GEMINI_API_KEY = "your-key"
+    GEMINI_MODEL = "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite"
 
 Do set these online. Without CARETAKER_PIN the first visitor can choose the PIN, and a PIN chosen on the page is lost
 if the host erases saved data. The host can erase saved data when it restarts the app
@@ -80,12 +107,34 @@ Tapping an alert opens the caregiver page. That link, with the family's code, pa
 Until alerts are turned on, no alerts go out, and the caregiver page says so.
 Anyone who knows the topic name can read it, so keep it secret.
 
-## AI (optional)
-Set GEMINI_API_KEY and GEMINI_MODEL (a free-tier model ID from AI Studio).
-Without them, simple keyword matching is used.
+## How it uses AI
+AI understands and summarises. It never decides what is true.
+- **Gemini understands the patient** (`core.py`, `llm_parse`): their words and the day's tasks go in, and only a label comes
+  back (done, not done, question, what's next, and which task). The app checks the label and builds the answer from the
+  database, because a confident wrong "yes, you took your medicine" is dangerous. GEMINI_MODEL can list backup models,
+  tried in order. If all fail, keyword matching is used, so the app keeps working.
+- **Gemini writes the doctor summary** on Caregiver > Patterns, from the counts only, without diagnosis or medicine advice.
+  If it fails, a plain summary is written from the same numbers.
+- **Face recognition runs on the device** (face-api.js in Memory Lens). A name is shown only when the match is clearly the best.
+- **Speech** uses Google speech-to-text and text-to-speech.
+
+Calls for help and doubts about medicine are caught by fixed rules first (`phrases.py`), so they work without AI.
+Set GEMINI_API_KEY and GEMINI_MODEL (a model ID from Google AI Studio) to turn Gemini on.
+
+## Patterns
+Caregiver > Patterns shows the last 7 or 30 days from what the app already records: tasks done and not recorded, medicine,
+questions, hard feelings and calls for help. It names tasks missed again and again and days that stand out (never today,
+which is not over). "Add example weeks" fills in made-up history for a demo, and the page says so.
+
+## Help me get home
+A big button on the patient screen opens a card a stranger can read (name, home address in a private space, who to call),
+a Call button, and "Share where I am". Location is asked for only when tapped, used once, and shared through the phone's own
+share menu. Nothing about location is stored or tracked.
 
 ## Limits
 Alerts need the app (or watcher.py) running and an internet connection.
+A website stops when the phone screen locks, so it cannot watch for wandering. There are no wandering alerts on purpose.
+On the free host, data can be erased when the app restarts. Speech goes to Google. Use made-up data only.
 "Done" means the patient said so. It shows a tick only after the caregiver confirms it on the caregiver page,
 where a mistaken "yes" can also be undone.
 
@@ -96,6 +145,19 @@ same colours. The font is Nunito, for its soft, open letters. It is bundled, so 
 means written down (with a tick once the caregiver has checked it), an open ring means not written down, and two linked rings mean the caregiver has been told.
 `design/DESIGN.md` explains the reasoning. The app keeps its full daily list and typing box, which that
 document proposed moving, and has a bar at the bottom that the document does not show.
+
+## Built before and during ForgeHacks
+**Before the event (16-18 Dec 2026):** a small prototype with a reminder list, keyword understanding with an optional,
+untested Gemini step, ntfy alerts, and Memory Lens face matching with four sample photos. It is the first commit,
+"Pre-hackathon starting point". The organisers confirmed that building on it was allowed if the changes were substantial.
+
+**During the event (20-27 Dec 2026):** Gemini understanding made reliable and a Gemini doctor summary; rules for calls for
+help, medicine and hard feelings; confirm before saving and caregiver confirm or undo; Memory Lens inside the app, family
+voice messages and practice; Help me get home; family replies, answers in the family's voice and "a message from me, to me";
+Patterns; private family spaces, Keep a copy and PIN protection; the full redesign; 400+ automatic checks; and live hosting.
+
+We are beginners and built this with AI coding assistants (Claude Code). The team decided what to build, made the safety
+choices, and tested it, including live on a phone.
 
 ## Authors
 
