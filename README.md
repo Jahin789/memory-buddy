@@ -9,9 +9,10 @@ A gentle daily-routine companion for people in the early stages of dementia, wit
 |---|---|
 | **Hackathon** | ForgeHacks December 2026 |
 | **Track** | AI for Social Good |
-| **Demo video (3 min)** | [YOUTUBE/VIMEO LINK] |
+| **Demo video** | [YOUTUBE/VIMEO LINK] |
 | **Devpost submission** | [DEVPOST PROJECT LINK] |
-| **Source code** | [ADD GITHUB REPO LINK] |
+| **Live app** | [Open Memory Buddy](https://memory-buddy-mmq34ccpbk7z3wvsmdggtv.streamlit.app/) (made-up data only) |
+| **Source code** | [github.com/Jahin789/memory-buddy](https://github.com/Jahin789/memory-buddy) |
 
 ---
 
@@ -44,8 +45,8 @@ She speaks  →  Rules first  →  Our model  →  It asks
 ```
 
 1. **Rules first.** Fixed rules in `phrases.py` run before any model. They catch calls for help ("I fell down", "my chest hurts"), any doubt about medicine (always answered with "ask first"), and everyday questions.
-2. **Our trained model.** When the rules find nothing, a model we trained looks for a hard moment behind the words: worried, wanting to go home, alone, sad or confused. Many such sentences contain no obvious keyword, like "Nobody ever rings me".
-3. **It can only ask.** The model asks something like "Are you feeling alone?", and only a *yes* leads further: the person hears their own recorded message, and the family is told.
+2. **Our trained model.** When the rules find nothing, a model we trained looks for a hard moment behind the words: needing help, worried, wanting to go home, alone, sad or confused. Many such sentences contain no obvious keyword, like "Nobody ever rings me".
+3. **It can only ask.** The model asks something like "Are you feeling alone?", and only a *yes* leads further: the person hears their own recorded message, and the family is told. One exception, for safety: if it asks "Do you need someone right now?" and gets no answer for 2 minutes, the family is told.
 4. **Speech recognition** turns the person's voice into text, and reads recorded messages so the family can check the words.
 
 **What the model cannot do:** it can't cancel a call for help, it can't change an answer about medicine, and it can't act by itself. It can only ask.
@@ -56,9 +57,10 @@ We tested on sentences the model had never seen:
 | Test | Rules alone | With our model |
 |---|---|---|
 | Finding the right hard moment (80 hard sentences, written before this version was trained and scored once) | 5 of 80 | **50 of 80** |
-| Noticing a call for help (20 sentences) | 5 of 20 | **17 of 20** |
+| Noticing a call for help (20 of those 80) | 5 of 20 | **17 of 20** |
+| Leaving tricky ordinary sentences alone (40 more sentences) | 39 of 40 | 38 of 40 |
 
-It missed 3 of 20 calls for help, so the **I need help** button never leaves the screen. These are small tests on sentences we wrote ourselves, not a clinical study. Details are in `ai/MODEL_CARD.md`.
+It missed 3 of 20 calls for help, so the **I need help** button never leaves the screen. These are small tests on sentences we wrote ourselves, not a clinical study. All results, and what it gets wrong: [ai/MODEL_CARD.md](ai/MODEL_CARD.md).
 
 **Try it yourself:** on the caregiver page, **Try a sentence** lets anyone type something and see what the model would do and how sure it is. In our demo, "Nobody ever rings me" is a hard moment (99% sure), and "the garden is lovely today" stays an everyday answer (98% sure).
 
@@ -70,10 +72,14 @@ It missed 3 of 20 calls for help, so the **I need help** button never leaves the
 - Medicine and emergency situations are never left to an AI's judgement.
 
 ## What we built during ForgeHacks
-Our team started on December 16. Before building opened on December 20, only the daily schedule reminders existed. Everything else, including the trained model, *Message for me*, the caregiver pages, alerts and *Memory Lens*, was built between December 20 and 26 and joined into one system.
+**Before the event (December 16 to 18):** a first version with a daily schedule, a help button, phone alerts and simple questions, and a separate *Memory Lens* prototype that matched faces.
+
+**During ForgeHacks:** everything else, including the trained model, *Message for me*, the family's own words, private family links, replies and voice recordings, *Help me get home*, Patterns, name practice, the new design, and joining Memory Lens and Memory Buddy into one app.
 
 ## Screenshots
 ![Patient's View](Screenshots/patientview1.png)
+![Message for me](Screenshots/patientview2.png)
+![Memory Lens](Screenshots/memorylens.png)
 ![Caregiver's View](Screenshots/caregiver.png)
 
 ---
@@ -127,7 +133,8 @@ Missed-task alerts and the 9 PM summary run inside the app. If the app will be c
 - **My day** has a big **Ask me or tell me** button, what's next, a few quick questions to tap ("What is next?", "Did I take my medicine?", "Where are my glasses?") and a typing box.
 - Reminders have two answers: **Yes, I did** and **Not sure**.
 - **People**, **Who is it?** and **Practice** open *Memory Lens* inside the app. If a face is familiar but the name is gone, the camera can help. Nothing else needs to run.
-- **I need help** is on every screen. It tells the person a message was sent to the caregiver, and shows a **Call** button.
+- **I need help** is on every screen. It messages the caregiver, and shows a **Call** button if a phone number is saved.
+- **Help me get home** opens a card to show a stranger, with the home address the family saved.
 
 ### The caregiver
 Open the caregiver page with the **Caregiver** button at the top right. Questions and calls for help sit above the tabs:
@@ -155,7 +162,7 @@ Run `python3 test_sentences.py` to check 400+ sentences and situations. Add your
 ### Message for me
 **On a good day**, Memory Buddy asks one gentle question, such as "Who cares about you? Say something about them." The person answers once, in their own voice.
 
-**On a hard day**, when they say something like "Nobody ever rings me" or "I want to go home", Memory Buddy asks "Are you feeling alone?". If they tap **Yes**, they hear their own recording, for example "Sarah cares about me. She rings me every Sunday, and she loves me." The family is told too.
+**On a hard day**, when they say something like "Nobody ever rings me", Memory Buddy asks "Are you feeling alone?". If they tap **Yes**, they hear their own recording, for example "Sarah cares about me. She rings me every Sunday, and she loves me." The family is told too. When the words are already clear, such as "I want to go home", it doesn't need to ask first.
 
 - **Five moments:** worried, wanting to go home, alone, sad, confused. Rules and the trained model work out which.
 - The card sits on My day under what comes next. It never shows while a task is due, "Not today" hides it until tomorrow, and a recording is never overwritten.
@@ -228,14 +235,15 @@ Do set these online. Without `CARETAKER_PIN`, the first visitor can choose the P
 Files: `style.css` styles the person's view, `caregiver.css` adds the caregiver page, and `memory-lens/dist/style.css` uses the same colours. `design/DESIGN.md` explains the design reasoning.
 
 ## Limits
+- Nobody with dementia has tested Memory Buddy yet.
 - The trained model was tested on small sets of sentences we wrote ourselves, and it missed 3 of 20 calls for help. That is why the help button is always on screen.
 - Alerts need the app (or `watcher.py`) running and an internet connection.
 - "Done" is the person's word until the caregiver confirms it.
-- Voice recognition (and Gemini, if you turn it on) send text or audio to Google, so use made-up data only.
+- Voice recognition, spoken answers and Gemini (if you turn it on) send audio or text to Google, so use made-up data only.
 - This is a prototype. It needs clinical input, a privacy review and testing with real families before real use.
 
 ## Authors
 - [coconacodes](https://github.com/coconacodes)
 - [Jahin Ibnat Khan](https://github.com/Jahin789)
 - [Rukayea Tahsin Lamia](https://github.com/rukayealamia24-spec)
--[Unaysha Munjarin](https://github.com/Munjarin35)
+- [Unaysha Munjarin](https://github.com/Munjarin35)
