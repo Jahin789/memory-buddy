@@ -51,6 +51,8 @@ RING = {"done": "yes", "told": "told", "due": "now", "late": "open", "later": "l
 def ring(kind):
     return f"<span class='ring {kind}' aria-hidden='true'></span>"
 
+BACK, MY_DAY = ":material/arrow_back:", "Back to my day"  # the same words on every screen that can be left
+
 def go(name, view="album", stay_open=False):
     st.session_state.page, st.session_state.lens_view = name, view
     st.session_state.lens_turn = st.session_state.get("lens_turn", 0) + 1  # tells Memory Lens to move, even if open
@@ -101,6 +103,12 @@ def recorded(voice):
 
 def say_again():
     st.session_state.say = st.session_state.answer
+
+def clear_answer():
+    """Back to the plain My day. A question left without an answer stays unanswered, so nothing is written down."""
+    for key in ("answer", "pending", "voice", "mine", "say"):
+        st.session_state[key] = None
+    st.session_state.heard, st.session_state.to_top = "", True
 
 def respond(text):
     if core.calls_for_help(text):  # the same as pressing the button, which opens the help window
@@ -310,6 +318,8 @@ def patient():
     hour = core.now().hour
     show(f"<i class='sky {'sun' if 5 <= hour < 17 else 'moon'}'></i>")
     st.title(("Good morning" if hour < 12 else "Good afternoon" if hour < 17 else "Good evening"), anchor=False)
+    if st.session_state.pop("to_top", False):
+        bring_into_view("topbar")
     today_line()
     if outdated():
         st.session_state.answer = None
@@ -349,6 +359,8 @@ def patient():
             elif task:
                 st.subheader("Did you finish {task} ({at})?".format(task=task["name"], at=nice(task["time"])), anchor=False)
                 yes_or_unsure(task, "pending")
+            if st.session_state.get("answer"):
+                st.button(MY_DAY, key="answer_back", icon=BACK, type="tertiary", width="stretch", on_click=clear_answer)
             if st.session_state.get("say"):
                 said, voice = st.session_state.pop("say"), st.session_state.get("voice")
                 speak(said, recorded(voice))
@@ -456,7 +468,11 @@ def help_bar():
 
 def lens_moved():
     """Memory Lens can move by itself, for example "View my people" after a photo. Keep the bar in step with it."""
-    st.session_state.lens_view = st.session_state.memory_lens["view"]
+    view = st.session_state.memory_lens["view"]
+    if view == "day":  # its "Back to my day" button
+        go("patient")
+    else:
+        st.session_state.lens_view = view
 
 def lens(key, **more):
     return memory_lens(view=st.session_state.get("lens_view", "album"), turn=st.session_state.get("lens_turn", 0),
@@ -814,6 +830,7 @@ def caregiver():
         st.button("Back to patient", on_click=go, args=("patient",))
     st.title("Caregiver", anchor=False)
     if not lock():
+        st.button(MY_DAY, key="lock_back", icon=BACK, width="stretch", on_click=go, args=("patient",))  # for someone who came here by accident
         if not st.session_state.family:
             private_space()
         return
