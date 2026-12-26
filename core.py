@@ -148,7 +148,9 @@ Return JSON: {{"intent": "done"|"not_done"|"ask"|"next"|"other", "ids": [matchin
 "done" only if they clearly say they already did it.
 "not_done" if they say they did NOT do it. Questions (including "should I...") are "ask".
 "next" only for "what should I do next". If unsure, use "other"."""
-    res = genai.Client().models.generate_content(
+    # keep the client in a variable: a temporary one can be closed before the request is sent
+    client = genai.Client()
+    res = client.models.generate_content(
         model=os.environ["GEMINI_MODEL"], contents=prompt,
         config={"response_mime_type": "application/json"})
     return json.loads(res.text)
