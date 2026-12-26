@@ -1,5 +1,5 @@
 # 🌼 Memory Buddy
-
+**On a hard day, the voice that helps you can be your own.**
 **A gentle daily-routine companion for people in the early stages of dementia, with a caregiver who stays in the loop.**
 
 > **Memory Buddy is a memory aid, not a medical device.** Made-up data have been used for demos.
@@ -44,7 +44,8 @@ The patient talks or types to Memory Buddy about their day. It answers only from
 - The whole project has been built between 16 December to 26 December. Before the 20th December, only the daily schedule reminder parts were built and later integrated into the whole system.
 
 ## Screenshots
-[ADD 2-3 IMAGES: patient screen, caregiver page, a phone alert]
+![Patient's View](Screenshots/patientview1.png)
+![Caregiver's View](Screenshots/caregiver.png)
 
 ---
 
