@@ -13,6 +13,7 @@ import core
 
 core.now = lambda: datetime(2026, 12, 26, 14, 0, tzinfo=core.TZ)
 alerts = []
+real_notify = core.notify
 core.notify = lambda msg: alerts.append(msg)
 
 for name, kind, time in [("Fazr Prayer", "prayer", "05:00"), ("Morning medicine", "medicine", "07:00"),
@@ -37,6 +38,15 @@ CASES = [
     ("when is my doctor appointment?", "I don't know", True),
     ("my glasses are on the table", "noted", False),
     ("where are my glasses?", "on the table", False),
+    ("I took this medicine", "confirm: Morning medicine", False),
+    ("ami lunch kheyechi", "confirm: Lunch", False),
+    ("ami oshudh khaisi", "confirm: Morning medicine", False),
+    ("oshudh kheyechi", "confirm: Morning medicine", False),
+    ("namaz porechi", "confirm: Fazr Prayer", False),
+    ("I ate something", "confirm: Lunch", False),
+    ("hi I had lunch", "confirm: Lunch", False),
+    ("how are you", "doing well", False),
+    ("assalamualaikum", "Walaikum", False),
 ]
 
 bad = 0
@@ -47,5 +57,39 @@ for said, must_contain, want_alert in CASES:
     ok = must_contain.lower() in text.lower() and bool(alerts) == want_alert
     bad += not ok
     print(("PASS " if ok else "FAIL ") + f"{said!r} -> {text!r} (alerts sent: {len(alerts)})")
-print(f"\n{len(CASES) - bad} of {len(CASES)} passed")
+
+def check(name, ok):
+    global bad
+    bad += not ok
+    print(("PASS " if ok else "FAIL ") + name)
+
+# Mixed records: morning medicine is recorded, afternoon medicine is not.
+core.add_task("Afternoon medicine", "medicine", "13:45")
+tasks = {t["name"]: t for t in core.today_tasks()}
+core.mark_done(tasks["Morning medicine"])
+answer, _ = core.reply("did I take my afternoon medicine?")
+check("asking about one medicine never answers about another", "Morning" not in answer and "I don't know" in answer)
+answer, _ = core.reply("did I take my medicine?")
+check("what is not recorded is said first", answer.startswith("Afternoon medicine") and "Morning medicine" in answer)
+ids = core.keyword_parse("did I have breakfast and morning medicine?", list(tasks.values()))["ids"]
+check("two named tasks are both found", set(ids) == {tasks["Breakfast"]["id"], tasks["Morning medicine"]["id"]})
+
+# An alert only counts as sent when it really went out.
+os.environ.pop("NTFY_TOPIC", None)
+check("notify says False when no alert topic is set", real_notify("HELP: test") is False)
+os.environ["NTFY_TOPIC"] = "test-topic"
+real_post, posted = core.requests.post, []
+def failing(*a, **k):
+    raise core.requests.ConnectionError("offline")
+core.requests.post = failing
+check("notify says False when sending fails", real_notify("Lunch") is False)
+class Sent:
+    def raise_for_status(self): pass
+core.requests.post = lambda url, data, timeout: posted.append(data.decode()) or Sent()
+check("notify says True when it was sent", real_notify("Dinner") is True)
+check("calls for help are sent before older alerts", "HELP" in posted[0] and len(posted) == 3)
+core.requests.post = real_post
+
+total = len(CASES) + 7
+print(f"\n{total - bad} of {total} passed")
 sys.exit(1 if bad else 0)

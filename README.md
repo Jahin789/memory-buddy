@@ -6,11 +6,20 @@ A memory aid, not a medical device. Use made-up data.
     pip install -r requirements.txt
     export CARETAKER_PIN=choose-a-pin
     export NTFY_TOPIC=choose-a-long-random-name
+    export CARETAKER_NAME="Sarah"          # optional, shown to the patient
+    export CARETAKER_PHONE=+8801XXXXXXXXX  # optional, adds a Call button to "I need help"
     streamlit run app.py
 In a second terminal (same folder, activate venv, export NTFY_TOPIC): `python3 watcher.py`
 
+The caregiver page opens from the "Caregiver" button at the top right.
+"My people" opens Memory Lens at http://127.0.0.1:8000 (run it from `memory-lens`).
+If it is hosted elsewhere, set MEMORY_LENS_URL, and set the `memory-buddy-url` meta tag in
+`memory-lens/dist/index.html` for the link back. Colours and layout are in `style.css`.
+
 ## Alerts
 Install the ntfy app on the caretaker's phone and subscribe to the same topic.
+"I need help" tells the patient a message was sent only when it really was.
+Without NTFY_TOPIC no alerts go out, and the caregiver page says so.
 Anyone who knows the topic name can read it, so keep it secret.
 
 ## AI (optional)

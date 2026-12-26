@@ -1,10 +1,10 @@
 [theme]
 base = "light"
-primaryColor = "#2F7D6B"
-backgroundColor = "#FFF7EA"
-secondaryBackgroundColor = "#F3E6D0"
-textColor = "#2B2B2B"
-font = "sans serif"
+primaryColor = "#23695a"
+backgroundColor = "#f7f8f3"
+secondaryBackgroundColor = "#e9f1ea"
+textColor = "#173c36"
+font = "system-ui, -apple-system, 'Segoe UI', sans-serif"
 
 [client]
 toolbarMode = "minimal"
