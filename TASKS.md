@@ -91,4 +91,7 @@ Write down what you built and on which day. The submission has to say what was a
 
 | Date | Who | What was added |
 | --- | --- | --- |
-| | | |
+| 25 Dec | Rukayea | New look for the Memory Buddy screens (`app.py`) |
+| 26 Dec | Jahin, with Claude Code | Memory Buddy: fixed wrong answers and repeated alerts, Gemini backup models, test sentences (`core.py`, `watcher.py`, `test_sentences.py`) |
+| 26 Dec | Jahin, with Claude Code | Memory Lens: family voice messages (`voice.js`) |
+| 26 Dec | Jahin, with Claude Code | Memory Lens: "Who is this?" practice with spaced repetition (`practice.js`) |
