@@ -23,9 +23,10 @@ st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 def show(markup):
     st.markdown(markup, unsafe_allow_html=True)
 
-# One shape for every state: a full ring is written down, an open ring is not,
+# One shape for every state: a full ring is written down (with a tick once the caregiver has checked it),
+# an open ring is not,
 # two linked rings mean the caregiver has been told. Words always say the same thing.
-RING = {"done": "yes", "due": "now", "late": "open", "later": "later"}
+RING = {"done": "yes", "told": "told", "due": "now", "late": "open", "later": "later"}
 
 def ring(kind):
     return f"<span class='ring {kind}' aria-hidden='true'></span>"
@@ -34,7 +35,9 @@ def answer_ring(text):
     """Pick the ring for an answer. If any part is unknown, the ring stays open."""
     if core.IDK in text or "no record" in text:
         return "open"
-    return "yes" if re.match(r"Yes, you told me|You told me|Thank you\. I've noted|Okay, I've noted", text) else ""
+    if re.match(r"(Yes\. )?You told me|Thank you\. I've noted|Okay, I've noted", text):
+        return "yes" if all(line.startswith("Yes. ") for line in text.split("\n\n")) else "told"
+    return ""
 
 def go(name):
     st.session_state.page = name
@@ -58,6 +61,7 @@ def state(t):
 def set_answer(text, task=None):
     st.session_state.answer, st.session_state.pending = text, task
     st.session_state.say = text
+    st.session_state.answered_at = core.last_undo()
 
 def yes_or_unsure(task, key):
     """The two big answers to "did you do it?". Used by the reminder and after speaking."""
@@ -71,6 +75,11 @@ def yes_or_unsure(task, key):
         extra = " Don't take it until you've asked." if task["kind"] == "medicine" else ""
         set_answer(core.IDK + extra)
         st.rerun()
+
+def outdated():
+    """True when the caregiver has undone something since the answer on the screen was given."""
+    return (st.session_state.get("answer") and not st.session_state.get("pending")
+            and st.session_state.get("answered_at") != core.last_undo())
 
 @st.fragment(run_every="60s")
 def now_card():
@@ -99,16 +108,18 @@ def now_card():
                  f"<b>{html.escape(t['name'])}</b></div>")
         else:
             show(f"<div class='now'>{ring('yes')}<small>For today</small><b>Nothing else is planned</b></div>")
+    if outdated():  # checked last, so a tap on the buttons above is never lost
+        st.rerun()
 
 @st.fragment(run_every="60s")
 def today_list():
     rows = {"Morning": "", "Afternoon": "", "Evening": ""}
     for t in core.today_tasks():
         s = state(t)
-        label = {"done": f"Done {nice(t['done_at'])}" if t["done_at"] else "", "due": "Now",
+        label = {"done": "Done and checked" if t["checked"] else f"You told me {nice(t['done_at'])}" if t["done_at"] else "", "due": "Now",
                  "late": "Not recorded", "later": "Later"}[s]
         part = "Morning" if t["time"] < "12:00" else "Afternoon" if t["time"] < "17:00" else "Evening"
-        rows[part] += (f"<div class='row {s}'>{ring(RING[s])}"
+        rows[part] += (f"<div class='row {s}'>{ring(RING['told' if s == 'done' and not t['checked'] else s])}"
                        f"<div><b>{html.escape(t['name'])}</b>"
                        f"<span class='soft'><i>{nice(t['time'])} ·</i> <i>{label}</i></span></div></div>")
     st.header("Today", anchor=False)
@@ -136,6 +147,8 @@ def patient():
         st.button("Caregiver", on_click=go, args=("caregiver",))
     hour = core.now().hour
     st.title("Good morning" if hour < 12 else "Good afternoon" if hour < 17 else "Good evening", anchor=False)
+    if outdated():
+        st.session_state.answer = None
     now_card()
 
     with st.container(key="talk"):
@@ -171,7 +184,7 @@ def patient():
             if st.session_state.get("say"):
                 speak(st.session_state.pop("say"))
                 # Bring a new answer into view, however far down the page the person is.
-                st.html(f"""<script>/* {core.now().timestamp()} */
+                st.html(f"""<script>/* {os.urandom(8).hex()} makes it run for every answer */
                     setTimeout(() => document.querySelector(".st-key-answer")?.scrollIntoView({{block: "start",
                         behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}}), 250)
                     </script>""", unsafe_allow_javascript=True)
@@ -241,6 +254,26 @@ def caregiver():
         if missed:
             st.header("Please check", anchor=False)
             show("".join(row(ring("open"), t["name"], f"Due at {nice(t['time'])}", "Not recorded") for t in missed))
+
+        said = [t for t in tasks if t["done_at"] or t["undone_at"]]
+        if said:
+            st.header("Said done today", anchor=False)
+            show("<p class='soft'>Confirm what you have checked. Undo sets it back to not recorded, "
+                 "so they are told to ask you.</p>")
+        for t in said:
+            with st.container(key=f"said_{t['id']}", horizontal=True):
+                if t["undone_at"]:
+                    at = t["undone_at"]
+                    show(row(ring("open"), t["name"], f"You undid this. They said {nice(at)}"))
+                    st.button("Put it back", key=f"back_{t['id']}", on_click=core.put_back, args=(t["id"], at))
+                    continue
+                at = t["done_at"]
+                show(row(ring("yes" if t["checked"] else "told"), t["name"],
+                         f"They said {nice(at)}" + (" · you checked it" if t["checked"] else "")))
+                if not t["checked"]:
+                    st.button("Confirm", key=f"confirm_{t['id']}", type="primary", on_click=core.confirm,
+                              args=(t["id"], at), help=f"Confirm {t['name']}")
+                st.button("Undo", key=f"undo_{t['id']}", on_click=core.undo, args=(t["id"], at), help=f"Undo {t['name']}")
 
         st.header("Recent alerts", anchor=False)
         alerts = ""

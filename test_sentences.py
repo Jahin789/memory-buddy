@@ -90,6 +90,31 @@ check("notify says True when it was sent", real_notify("Dinner") is True)
 check("calls for help are sent before older alerts", "HELP" in posted[0] and len(posted) == 3)
 core.requests.post = real_post
 
-total = len(CASES) + 7
+# The caretaker can confirm or undo what the patient said.
+def morning():
+    return next(t for t in core.today_tasks() if t["name"] == "Morning medicine")
+def ask():
+    return core.reply("did I take my morning medicine?")[0]
+check("an unchecked record never says Yes", ask().startswith("You told me at 2:00 PM"))
+core.confirm(morning()["id"], "13:59")
+check("confirming an older yes changes nothing", not morning()["checked"])
+core.confirm(morning()["id"], "14:00")
+check("a checked record says Yes and who checked", ask().startswith("Yes. You told me") and "checked it" in ask())
+before = core.last_undo()
+core.undo(morning()["id"], "14:00")
+check("after undo the answer is I don't know", "I don't know" in ask() and "Don't take it" in ask())
+check("an undo is noticed by the patient's screen", core.last_undo() != before)
+core.put_back(morning()["id"], "14:00")
+check("putting it back needs checking again", morning()["done_at"] == "14:00" and not morning()["checked"])
+core.undo(morning()["id"], "14:00")
+core.now = lambda: datetime(2026, 12, 26, 14, 5, tzinfo=core.TZ)
+core.mark_done(morning())
+check("a new yes after undo is saved and unchecked", morning()["done_at"] == "14:05" and not morning()["checked"])
+core.undo(morning()["id"], "14:05")
+core.now = lambda: datetime(2026, 12, 26, 9, 0, tzinfo=core.TZ)
+alerts.clear(); core.check_missed(); core.check_missed()
+check("an undone task can alert as not recorded, once", sum("Morning medicine" in a for a in alerts) == 1)
+
+total = len(CASES) + 15
 print(f"\n{total - bad} of {total} passed")
 sys.exit(1 if bad else 0)

@@ -17,7 +17,16 @@ h1{font-size:1.75rem!important;font-weight:700!important}.block-container h2{fon
 [data-testid="stAlert"]>div{background:var(--attention)!important;color:#17212e!important;border-radius:16px}
 .stApp input{min-height:48px;font-size:1rem!important}
 [data-testid="stExpander"] details,[data-testid="stForm"]{border-radius:16px;background:var(--card)}
+[class*="st-key-said_"]{align-items:center;gap:.6rem;margin-bottom:.3rem}
+[class*="st-key-said_"]>div:first-child{flex:1 1 230px!important;width:auto!important;min-width:0}
+[class*="st-key-said_"]>div:not(:first-child){flex:none!important;width:auto!important}
+[class*="st-key-said_"] .row{margin:0}
 [class*="st-key-task_"]{align-items:center;flex-wrap:nowrap!important;gap:.6rem}
 [class*="st-key-task_"]>div:first-child{flex:1!important;width:auto!important;min-width:0}
 [class*="st-key-task_"]>div:last-child{flex:none!important}
 [class*="st-key-task_"] .row{margin:0}
+@media(max-width:560px){
+[class*="st-key-said_"]:has(button[kind^="primary"])>div:first-child{flex-basis:100%!important}
+[class*="st-key-said_"]:has(button[kind^="primary"])>div:not(:first-child){flex:1 1 0!important}
+[class*="st-key-said_"]:has(button[kind^="primary"]) :is(.stButton,button,.stTooltipIcon,.stTooltipHoverTarget){width:100%!important}
+}

@@ -19,6 +19,7 @@
 --font:"Hind Siliguri",system-ui,sans-serif;
 --shadow:0 1px 3px #2e1f2b1f;
 --ring-yes:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='%23000' stroke='none' fill-rule='evenodd' d='M60 6a54 54 0 1 0 0 108A54 54 0 1 0 60 6zM34.500 65.5l5.700-6.600L53 70.500 79.500 41.5l6.700 6L53.700 83.5z'/%3E%3C/svg%3E");
+--ring-told:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none' stroke='%23000'><circle cx='60' cy='60' r='47' stroke-width='12'/></svg>");
 --ring-open:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='12' d='M87 21.500A47 47 0 1 1 33 21.500'/%3E%3C/svg%3E");
 --ring-two:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke-width='10'%3E%3Ccircle cx='42' cy='60' r='32'/%3E%3Ccircle cx='78' cy='60' r='32'/%3E%3C/g%3E%3C/svg%3E");
 --ring-now:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='60' cy='60' r='50' stroke-width='9'/%3E%3Ccircle cx='60' cy='60' r='20' fill='%23000' stroke='none'/%3E%3C/svg%3E");
@@ -26,7 +27,7 @@
 --ring-look:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='60' cy='60' r='50' stroke-width='5'/%3E%3Cg fill='%23000' stroke='none'%3E%3Ccircle cx='42' cy='60' r='6'/%3E%3Ccircle cx='60' cy='60' r='6'/%3E%3Ccircle cx='78' cy='60' r='6'/%3E%3C/g%3E%3C/svg%3E");
 }
 .ring{display:block;flex:none;width:2.4rem;height:2.4rem;background:var(--soft);-webkit-mask:var(--r) center/contain no-repeat;mask:var(--r) center/contain no-repeat}
-.ring.yes{--r:var(--ring-yes);background:var(--yes)}.ring.open{--r:var(--ring-open);background:var(--open)}.ring.two{--r:var(--ring-two);background:var(--two)}
+.ring.yes{--r:var(--ring-yes);background:var(--yes)}.ring.told{--r:var(--ring-told);background:var(--yes)}.ring.open{--r:var(--ring-open);background:var(--open)}.ring.two{--r:var(--ring-two);background:var(--two)}
 .ring.now{--r:var(--ring-now);background:var(--live)}.ring.later{--r:var(--ring-later)}.ring.look{--r:var(--ring-look)}
 
 html{font-size:22px}
@@ -72,7 +73,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 /* the answer is the most important thing on the screen */
 .answer{border-radius:32px;padding:1.6rem 1.2rem;text-align:center;font-size:min(1.45rem,9.5vw);font-weight:600;line-height:1.35;overflow-wrap:anywhere;text-wrap:balance;background:var(--card);border:1px solid var(--line)}
 .answer .ring{width:8rem;height:8rem;margin:0 auto 1rem}
-.answer.yes{background:var(--yes-tint);border-color:transparent}.answer.open{background:var(--open-tint);border-color:transparent}
+.answer:is(.yes,.told){background:var(--yes-tint);border-color:transparent}.answer.open{background:var(--open-tint);border-color:transparent}
 .answer.open .ring{width:9.5rem;height:9.5rem}
 .answer:has(br) .ring{width:4.5rem;height:4.5rem;margin-bottom:.6rem}.answer:has(br){font-size:min(1.3rem,8.5vw)}
 .st-key-answer{scroll-margin-top:1rem}.st-key-answer:not(:has(.answer)){display:none}

@@ -46,6 +46,8 @@ def db():
     con.executescript("""
     CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, name TEXT, kind TEXT, time TEXT, active INTEGER DEFAULT 1);
     CREATE TABLE IF NOT EXISTS done(task_id INTEGER, day TEXT, at TEXT, PRIMARY KEY(task_id, day));
+    CREATE TABLE IF NOT EXISTS checked(task_id INTEGER, day TEXT, PRIMARY KEY(task_id, day));
+    CREATE TABLE IF NOT EXISTS undone(id INTEGER PRIMARY KEY, task_id INTEGER, day TEXT, at TEXT);
     CREATE TABLE IF NOT EXISTS missed(task_id INTEGER, day TEXT, PRIMARY KEY(task_id, day));
     CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY, msg TEXT, sent INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS items(name TEXT PRIMARY KEY, place TEXT, at TEXT);
@@ -64,10 +66,14 @@ def query(sql, args=()):
 
 def today_tasks():
     day = now().date().isoformat()
-    rows = query("""SELECT t.id, t.name, t.kind, t.time, d.at FROM tasks t
+    rows = query("""SELECT t.id, t.name, t.kind, t.time, d.at, d.at IS NOT NULL AND c.day IS NOT NULL,
+                           (SELECT at FROM undone u WHERE u.task_id=t.id AND u.day=? AND d.at IS NULL
+                            ORDER BY u.id DESC LIMIT 1)
+                    FROM tasks t
                     LEFT JOIN done d ON d.task_id=t.id AND d.day=?
-                    WHERE t.active=1 ORDER BY t.time""", (day,))
-    return [dict(zip(("id", "name", "kind", "time", "done_at"), r)) for r in rows]
+                    LEFT JOIN checked c ON c.task_id=t.id AND c.day=?
+                    WHERE t.active=1 ORDER BY t.time""", (day, day, day))
+    return [dict(zip(("id", "name", "kind", "time", "done_at", "checked", "undone_at"), r)) for r in rows]
 
 def add_task(name, kind, time):
     query("INSERT INTO tasks(name, kind, time) VALUES(?,?,?)", (name, kind, time))
@@ -123,6 +129,34 @@ def mark_done(task):
     con.close()
     if added:
         notify(f"Patient says they completed: {task['name']} (due {task['time']})")
+
+# "Done" is only what the patient said. These let the caretaker confirm or correct it.
+# `at` names the exact "yes" they were looking at, so a newer one is never changed by mistake.
+def confirm(task_id, at):
+    query("""INSERT OR IGNORE INTO checked
+             SELECT task_id, day FROM done WHERE task_id=? AND day=? AND at=?""", (task_id, now().date().isoformat(), at))
+
+def undo(task_id, at):
+    """Back to "not recorded": the patient is told to ask again, and missed-task alerts work again."""
+    day = now().date().isoformat()
+    con = db()
+    with con:
+        if con.execute("DELETE FROM done WHERE task_id=? AND day=? AND at=?", (task_id, day, at)).rowcount:
+            con.execute("DELETE FROM checked WHERE task_id=? AND day=?", (task_id, day))
+            con.execute("INSERT INTO undone(task_id, day, at) VALUES(?,?,?)", (task_id, day, at))
+    con.close()
+
+def put_back(task_id, at):
+    query("INSERT OR IGNORE INTO done VALUES(?,?,?)", (task_id, now().date().isoformat(), at))
+
+def last_undo():
+    """Changes whenever something is undone, so an old answer is not left on the patient's screen."""
+    return query("SELECT MAX(id) FROM undone")[0][0]
+
+def told(t, when=""):
+    """What we know about a finished task. Only a checked one gets a "Yes"."""
+    said = f"ou told me at {nice(t['done_at'])} that you finished {t['name']}{when}"
+    return f"Yes. Y{said}, and {CARETAKER} checked it." if t["checked"] else f"Y{said}."
 
 def check_missed(grace=30, window=180):
     """Alert for tasks that are `grace` to `window` minutes late. Older ones are ignored,
@@ -266,7 +300,8 @@ def daily_summary(at="21:00"):
     day = now().date().isoformat()
     if f"{now():%H:%M}" < at or query("SELECT 1 FROM summaries WHERE day=?", (day,)):
         return
-    lines = [f"{t['name']}: {'done ' + t['done_at'] if t['done_at'] else 'not recorded'}" for t in today_tasks()]
+    lines = [f"{t['name']}: {('done and checked ' if t['checked'] else 'said done ') + t['done_at'] if t['done_at'] else 'not recorded'}"
+             for t in today_tasks()]
     query("INSERT INTO summaries VALUES(?)", (day,))
     notify("Daily summary\n" + "\n".join(lines))
 def closest(tasks, current):
@@ -305,8 +340,7 @@ def reply(text):
             # offer the task nearest to now, never one that is hours away
             return "Let me check before I save it.", closest(due, current)
         if already:
-            t = already[-1]
-            return f"Yes, you told me at {nice(t['done_at'])} that you finished {t['name']}.", None
+            return told(already[-1]), None
         t = found[0]
         return f"It's not time for {t['name']} yet. It is at {nice(t['time'])}.", None
     if intent == "not_done" and found:
@@ -320,7 +354,7 @@ def reply(text):
         # say what is NOT recorded first, so the answer never opens with "Yes" when something is unknown
         for t in sorted(relevant, key=lambda t: bool(t["done_at"])):
             if t["done_at"]:
-                lines.append(f"Yes, you told me at {nice(t['done_at'])} that you finished {t['name']} ({nice(t['time'])}).")
+                lines.append(told(t, f" ({nice(t['time'])})"))
             else:
                 notify_once(f"ask-{t['id']}", f"Patient asked about {t['name']}; nothing recorded.")
                 extra = " Don't take it until you've asked." if t["kind"] == "medicine" else ""

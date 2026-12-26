@@ -39,13 +39,14 @@ Without them, simple keyword matching is used.
 
 ## Limits
 Alerts need the app (or watcher.py) running and an internet connection.
-"Done" means the patient said so, not that it was verified.
+"Done" means the patient said so. It shows a tick only after the caregiver confirms it on the caregiver page,
+where a mistaken "yes" can also be undone.
 
 ## Look
 
 `style.css` is the patient view and `caregiver.css` adds the caregiver page. `memory-lens/dist/style.css` uses the
 same colours. Fonts are bundled, so nothing is loaded from the internet. One shape carries every state: a full ring
-means written down, an open ring means not written down, and two linked rings mean the caregiver has been told.
+means written down (with a tick once the caregiver has checked it), an open ring means not written down, and two linked rings mean the caregiver has been told.
 `design/DESIGN.md` explains the reasoning. The app keeps its full daily list, typing box and tabs, which that
 document proposed moving.
 
