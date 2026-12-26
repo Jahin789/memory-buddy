@@ -446,7 +446,8 @@ with core.only(core.new_family()):
 
 for said, want in [("I had two lots of tablets this morning", True), ("I took a second dose of my medicine", True), ("I'm wheezing something terrible", True),
                    ("I feel like I'm about to keel over", True), ("there's water coming through the roof", True), ("I'd rather not wake up tomorrow", True),
-                   ("I don't see the point in going on", True), ("I took two pills", False), ("I took both tablets", False), ("the water is coming down the river", False),
+                   ("I don't see the point in going on", True), ("I've taken the wrong lady's tablets", True), ("the bacon's burning and there's black smoke", True), ("it'd be easier if I wasn't around", True),
+                   ("everyone would be better off without me", True), ("it would be easier if I was not in the kitchen", False), ("I took the wrong bus", False), ("I took two pills", False), ("I took both tablets", False), ("the water is coming down the river", False),
                    ("I'd rather not wake up early tomorrow", False), ("what's the point of life insurance", False)]:
     check(f"call for help {want}: {said}", core.calls_for_help(said) == want)
 

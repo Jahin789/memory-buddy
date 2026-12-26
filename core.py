@@ -956,7 +956,7 @@ def reply(text):
         return "{who} says: {answer}".format(who=family_name(), answer=saved["reply"]), None
     theirs = None if known else taught(text)
     if not known and not theirs and (phrases.lost_thing(text) or phrases.put_thing(text)):
-        wondered = wonder(text, .9)  # "my legs have gone from under me" is not about where things are
+        wondered = wonder(text, .75)  # "my legs have gone from under me" is not about where things are
         if wondered:
             return wondered
     answer = known or (None if theirs else item_memory(text))

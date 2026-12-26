@@ -5,10 +5,10 @@ A memory aid for people with dementia and the people who love them. Not a medica
 They say "my stomach is all in knots". A small model we trained notices, asks one gentle question, and after a yes they hear
 **their own voice**. The model can only ask. It can never answer about medicine or stop a call for help.
 
-| On 85 hard sentences it was never trained on | Fixed rules alone | With our model |
+| On 80 hard sentences it was never trained on | Fixed rules alone | With our model |
 | --- | --- | --- |
-| Finds the right moment | 21% | **78%** |
-| Notices a call for help | 9 of 25 | **23 of 25** |
+| Finds the right moment | 6% | **63%** |
+| Notices a call for help | 5 of 20 | **17 of 20** |
 
 We wrote those sentences ourselves, and nobody with dementia has tested it yet. All results, the price in extra questions, and what it gets wrong: [ai/MODEL_CARD.md](ai/MODEL_CARD.md).
 
@@ -108,6 +108,8 @@ Anyone who knows the topic name can read it, so keep it secret.
   Without its files or `onnxruntime`, the app runs on the rules alone.
 - **Pre-trained, in the browser:** face matching in "Who is it?" (face-api.js). When it is not sure, it gives no name.
 - **Optional:** Gemini, for reading sentences about the day's tasks and for wording the doctor summary.
+
+Our own model answers first, so a hard moment never waits for Gemini. If Gemini takes longer than 6 seconds, the app goes on without it for 5 minutes.
 
 For Gemini, set GEMINI_API_KEY and GEMINI_MODEL (a free-tier model ID from AI Studio).
 Without them, simple keyword matching and a plain summary are used.
