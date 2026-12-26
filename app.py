@@ -31,6 +31,7 @@ LOST = bool(code) and st.session_state.get("family") != code
 PHONE = re.sub(r"[^0-9+]", "", core.setting("phone"))
 MAX_CLIP = 2_000_000  # about a minute of speech
 memory_lens = declare_component("memory_lens", path=HERE / "memory-lens" / "dist")
+MINDANCHOR = "https://mindanchor-behavioral-insights.longplume8.chatgpt.site"  # a teammate's companion dashboard
 LATE = 30  # minutes after its time when a task moves from "Now" to "Not recorded"
 page = st.session_state.setdefault("page", "caregiver" if st.query_params.get("page") == "caregiver" else "patient")
 css = "".join((HERE / f).read_text(encoding="utf-8")
@@ -780,6 +781,11 @@ def caregiver():
                 alerts += row(ring("two") if sent else "", body, stamp + ("" if sent else " · not sent to your phone"),
                               "Help" if urgent else "", urgent)
             show(alerts or "<p class='soft'>No alerts yet.</p>")
+
+            st.header("Patterns over weeks", anchor=False)
+            show("<p class='soft'>MindAnchor is our separate caregiver dashboard for sleep, meals, confusion and distress "
+                 "over weeks or months. It opens in a new tab with its own example records. It does not read this schedule.</p>")
+            st.link_button("Open MindAnchor", MINDANCHOR, icon=":material/insights:", width="stretch")
 
         with day_tab:
             st.header("Daily schedule", anchor=False)

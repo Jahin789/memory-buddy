@@ -84,6 +84,11 @@ Anyone who knows the topic name can read it, so keep it secret.
 Set GEMINI_API_KEY and GEMINI_MODEL (a free-tier model ID from AI Studio).
 Without them, simple keyword matching is used.
 
+## MindAnchor (companion dashboard)
+The caregiver page links to [MindAnchor](https://mindanchor-behavioral-insights.longplume8.chatgpt.site), a separate
+dashboard a teammate built for trends over weeks (sleep, meals, confusion, distress) and a doctor-visit summary.
+It keeps its own example records in the browser and does not read Memory Buddy's schedule.
+
 ## Limits
 Alerts need the app (or watcher.py) running and an internet connection.
 "Done" means the patient said so. It shows a tick only after the caregiver confirms it on the caregiver page,
