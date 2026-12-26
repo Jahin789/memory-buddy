@@ -418,6 +418,16 @@ with core.only(third := core.new_family()):
     check("all the pills: a call for help", phrases.calls_for_help("I took all the pills"))
     check("one medicine as usual: still asks to mark it", core.reply("I took my afternoon medicine")[1] is not None)
 
+# Help me get home: only what the caregiver typed, and the phone number cleaned for a Call link.
+with core.only(core.new_family()):
+    card = core.home_card()
+    check("get home: no address until the caregiver adds one", card["home"] == "")
+    core.save_setting("home", "12 Lake Road, Dhaka")
+    core.save_setting("phone", "+880 1711-000000")
+    card = core.home_card()
+    check("get home: shows the saved address", card["home"] == "12 Lake Road, Dhaka")
+    check("get home: phone number is cleaned for calling", card["phone"] == "+8801711000000")
+
 total = ran
 print(f"\n{total - bad} of {total} passed")
 sys.exit(1 if bad else 0)

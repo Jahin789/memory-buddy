@@ -1,4 +1,4 @@
-import html, importlib, io, os, re
+import html, importlib, io, json, os, re
 from datetime import time as clock
 from pathlib import Path
 import streamlit as st
@@ -346,7 +346,71 @@ def patient():
                     respond(text.strip())
                     st.rerun()
     today_list()
+    with st.container(key="gethome"):
+        if st.button("Help me get home", key="home", width="stretch"):
+            st.session_state.home_told = ""
+            home_dialog()
     help_bar()
+
+def json_for_script(value):
+    """A value that is safe to put inside <script>, even if it contains "</script>"."""
+    return json.dumps(value).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+
+@st.dialog("Getting home")
+def home_dialog():
+    """A card a stranger can read, and a way to share where they are. Location is asked for only when they tap,
+    used once, and never sent to this app: the phone's own share menu decides who sees it."""
+    card = core.home_card()
+    who, phone = card["who"], card["phone"]
+    lines = []
+    if card["patient"]:
+        lines.append(f"<small>My name is</small><b>{html.escape(card['patient'])}</b>")
+    if card["home"]:
+        lines.append(f"<small>I live at</small><b>{html.escape(card['home'])}</b>")
+    lines.append(f"<small>Please help me call</small><b>{html.escape(core.family_name())}</b>"
+                 + (f"<span class='num'>{html.escape(phone)}</span>" if phone else ""))
+    show("<div class='homecard' role='group' aria-label='For someone who can help'>"
+         "<div class='tag'>Please show this to someone who can help</div>" + "".join(lines) + "</div>")
+    if phone:
+        show(f"<a class='call' href='tel:{phone}'>{html.escape('Call {who}'.format(who=who))}</a>")
+    text = "I need help getting home." + (f" My home is {card['home']}." if card["home"] else "")
+    st.html(f"""<button class="share" id="shareplace" type="button">Share where I am</button>
+        <p class="soft sharenote" id="sharenote">Your phone will ask first. Your place is shared only with the person you choose.</p>
+        <script>/* {os.urandom(8).hex()} */
+        (() => {{
+          const b = document.getElementById("shareplace"), note = document.getElementById("sharenote");
+          if (!b || b.dataset.ready) return;
+          b.dataset.ready = 1;
+          const say = t => {{ note.textContent = t; }};
+          b.addEventListener("click", () => {{
+            if (!navigator.geolocation) {{ say("This phone can't find where you are. Please show the card above to someone nearby."); return; }}
+            b.disabled = true; say("Finding where you are…");
+            navigator.geolocation.getCurrentPosition(async p => {{
+              const url = "https://maps.google.com/?q=" + p.coords.latitude.toFixed(5) + "," + p.coords.longitude.toFixed(5);
+              const msg = {json_for_script(text)} + " I am here: " + url;
+              b.disabled = false;
+              try {{ if (navigator.share) {{ await navigator.share({{text: msg}}); say("Shared. Thank you."); return; }} }}
+              catch (e) {{ if (e.name === "AbortError") {{ say("Not shared. You can try again."); return; }} }}
+              try {{ await navigator.clipboard.writeText(msg); say("Copied. Paste it in a message to someone you trust."); }}
+              catch (e) {{ note.innerHTML = ""; const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener";
+                         a.textContent = "Open my place on a map"; note.append(a); }}
+            }}, e => {{
+              b.disabled = false;
+              say(e.code === 1 ? "That's all right. The card above has what someone needs to help you."
+                               : "I couldn't find where you are just now. The card above can still help.");
+            }}, {{enableHighAccuracy: true, timeout: 15000, maximumAge: 60000}});
+          }});
+        }})();
+        </script>""", unsafe_allow_javascript=True)
+    if st.button("Tell {who} I need help getting home".format(who=who), key="home_tell", width="stretch"):
+        sent = core.notify("The patient asked for help getting home.")
+        st.session_state.home_told = "I've told {who}.".format(who=who) if sent else \
+            "I couldn't send a message to {who}. Please ask someone nearby to call.".format(who=who)
+    if st.session_state.get("home_told"):
+        show(f"<div class='soft' role='status'>{html.escape(st.session_state.home_told)}</div>")
+    if st.button("Close", key="home_close", width="stretch"):
+        st.session_state.home_told = ""
+        st.rerun()
 
 PLACES = (("My day", "patient", "album"), ("People", "people", "album"), ("Who is it?", "people", "scan"),
           ("Practice", "people", "practice"))  # short enough for one line, so the bar stays calm

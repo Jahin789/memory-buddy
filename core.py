@@ -290,6 +290,11 @@ def notify(msg):
     flush()
     return bool(query("SELECT sent FROM outbox WHERE id=?", (alert,))[0][0])
 
+def home_card():
+    """What a stranger needs to help them get home: only what the caregiver typed. Nothing about where they are now."""
+    return {"home": setting("home"), "who": caretaker(), "phone": re.sub(r"[^0-9+]", "", setting("phone")),
+            "patient": setting("patient")}
+
 def notify_once(key, msg):
     """Send an alert only the first time today for this key (stops alert spam)."""
     con = db()
