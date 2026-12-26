@@ -44,4 +44,3 @@ document proposed moving.
 - [Jahin Ibnat Khan](https://github.com/Jahin789)
 - [Rukayea Tahsin Lamia](https://github.com/rukayealamia24-spec)
 
-Built with help from Claude Code.
