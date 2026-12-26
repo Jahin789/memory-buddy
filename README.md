@@ -27,6 +27,12 @@ Under Advanced settings > Secrets, paste (at the top level, not under a [section
 Everyone with the link shares one schedule. The host can erase saved data when it restarts the app, and an app
 nobody visits goes to sleep, which stops alerts until someone opens it.
 
+## When it doesn't know
+The question appears on the caregiver page under "Waiting for your answer". The reply shows on the patient's screen
+within about 10 seconds, only on the same day, and goes away if the task is undone.
+"Answers in your voice" holds the family's own answers to questions that come up often. Matching is strict, and
+medicine questions are never answered this way. These recordings are stored in `buddy.db`, where the app runs.
+
 ## Alerts
 Install the ntfy app on the caretaker's phone and subscribe to the same topic.
 "I need help" tells the patient a message was sent only when it really was.
@@ -39,13 +45,14 @@ Without them, simple keyword matching is used.
 
 ## Limits
 Alerts need the app (or watcher.py) running and an internet connection.
-"Done" means the patient said so, not that it was verified.
+"Done" means the patient said so. It shows a tick only after the caregiver confirms it on the caregiver page,
+where a mistaken "yes" can also be undone.
 
 ## Look
 
 `style.css` is the patient view and `caregiver.css` adds the caregiver page. `memory-lens/dist/style.css` uses the
 same colours. Fonts are bundled, so nothing is loaded from the internet. One shape carries every state: a full ring
-means written down, an open ring means not written down, and two linked rings mean the caregiver has been told.
+means written down (with a tick once the caregiver has checked it), an open ring means not written down, and two linked rings mean the caregiver has been told.
 `design/DESIGN.md` explains the reasoning. The app keeps its full daily list, typing box and tabs, which that
 document proposed moving.
 

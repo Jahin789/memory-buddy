@@ -5,6 +5,7 @@ import requests
 
 TZ = ZoneInfo("Asia/Dhaka")
 CARETAKER = os.getenv("CARETAKER_NAME", "your daughter")
+FAMILY = CARETAKER[0].upper() + CARETAKER[1:]  # for the start of a sentence
 IDK = f"I don't know. Please ask {CARETAKER}."
 KINDS = {
     "meal": {"breakfast", "lunch", "dinner", "snack", "snacks", "eat", "ate", "eaten", "food", "kheyechi", "khaisi"},
@@ -46,6 +47,12 @@ def db():
     con.executescript("""
     CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, name TEXT, kind TEXT, time TEXT, active INTEGER DEFAULT 1);
     CREATE TABLE IF NOT EXISTS done(task_id INTEGER, day TEXT, at TEXT, PRIMARY KEY(task_id, day));
+    CREATE TABLE IF NOT EXISTS checked(task_id INTEGER, day TEXT, PRIMARY KEY(task_id, day));
+    CREATE TABLE IF NOT EXISTS undone(id INTEGER PRIMARY KEY, task_id INTEGER, day TEXT, at TEXT);
+    CREATE TABLE IF NOT EXISTS vouched(task_id INTEGER, day TEXT, at TEXT, PRIMARY KEY(task_id, day, at));
+    CREATE TABLE IF NOT EXISTS questions(id INTEGER PRIMARY KEY, q TEXT, task_id INTEGER, day TEXT, asked TEXT,
+                                         reply TEXT, replied TEXT, closed INTEGER DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS answers(id INTEGER PRIMARY KEY, q TEXT, reply TEXT, voice BLOB);
     CREATE TABLE IF NOT EXISTS missed(task_id INTEGER, day TEXT, PRIMARY KEY(task_id, day));
     CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY, msg TEXT, sent INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS items(name TEXT PRIMARY KEY, place TEXT, at TEXT);
@@ -64,10 +71,15 @@ def query(sql, args=()):
 
 def today_tasks():
     day = now().date().isoformat()
-    rows = query("""SELECT t.id, t.name, t.kind, t.time, d.at FROM tasks t
+    rows = query("""SELECT t.id, t.name, t.kind, t.time, d.at, d.at IS NOT NULL AND c.day IS NOT NULL,
+                           (SELECT at FROM undone u WHERE u.task_id=t.id AND u.day=? AND d.at IS NULL
+                            ORDER BY u.id DESC LIMIT 1),
+                           EXISTS(SELECT 1 FROM vouched v WHERE v.task_id=t.id AND v.day=d.day AND v.at=d.at)
+                    FROM tasks t
                     LEFT JOIN done d ON d.task_id=t.id AND d.day=?
-                    WHERE t.active=1 ORDER BY t.time""", (day,))
-    return [dict(zip(("id", "name", "kind", "time", "done_at"), r)) for r in rows]
+                    LEFT JOIN checked c ON c.task_id=t.id AND c.day=?
+                    WHERE t.active=1 ORDER BY t.time""", (day, day, day))
+    return [dict(zip(("id", "name", "kind", "time", "done_at", "checked", "undone_at", "by_family"), r)) for r in rows]
 
 def add_task(name, kind, time):
     query("INSERT INTO tasks(name, kind, time) VALUES(?,?,?)", (name, kind, time))
@@ -121,8 +133,130 @@ def mark_done(task):
         added = con.execute("INSERT OR IGNORE INTO done VALUES(?,?,?)",
                             (task["id"], now().date().isoformat(), f"{now():%H:%M}")).rowcount
     con.close()
+    close_questions(task["id"])  # answered by the patient, so nobody needs to reply
     if added:
         notify(f"Patient says they completed: {task['name']} (due {task['time']})")
+
+# "Done" is only what the patient said. These let the caretaker confirm or correct it.
+# `at` names the exact "yes" they were looking at, so a newer one is never changed by mistake.
+def confirm(task_id, at):
+    query("""INSERT OR IGNORE INTO checked
+             SELECT task_id, day FROM done WHERE task_id=? AND day=? AND at=?""", (task_id, now().date().isoformat(), at))
+
+def undo(task_id, at):
+    """Back to "not recorded": the patient is told to ask again, and missed-task alerts work again."""
+    day = now().date().isoformat()
+    con = db()
+    with con:
+        if con.execute("DELETE FROM done WHERE task_id=? AND day=? AND at=?", (task_id, day, at)).rowcount:
+            con.execute("DELETE FROM checked WHERE task_id=? AND day=?", (task_id, day))
+            con.execute("INSERT INTO undone(task_id, day, at) VALUES(?,?,?)", (task_id, day, at))
+    con.close()
+    close_questions(task_id)  # a reply that said "it's done" is no longer true
+
+def put_back(task_id, at):
+    query("INSERT OR IGNORE INTO done VALUES(?,?,?)", (task_id, now().date().isoformat(), at))
+
+def last_change():
+    """Changes whenever the caretaker undoes or replies, so an old answer is not left on the patient's screen."""
+    return query("SELECT (SELECT MAX(id) FROM undone), (SELECT COUNT(*) FROM questions WHERE reply IS NOT NULL)")[0]
+
+def told(t, when=""):
+    """What we know about a finished task. Only a checked one gets a "Yes"."""
+    if t["by_family"]:
+        return f"Yes. {FAMILY} told me at {nice(t['done_at'])} that {t['name']}{when} is done."
+    said = f"ou told me at {nice(t['done_at'])} that you finished {t['name']}{when}"
+    return f"Yes. Y{said}, and {CARETAKER} checked it." if t["checked"] else f"Y{said}."
+
+# ---------- questions the family answers ----------
+def ask_family(q, task_id=None):
+    """Put a question on the caretaker page, unless the same one is already waiting there."""
+    day, q = now().date().isoformat(), q.strip()[:1].upper() + q.strip()[1:]
+    same = [i for i, old, t in query("SELECT id, q, task_id FROM questions WHERE day=? AND reply IS NULL AND closed=0", (day,))
+            if t == task_id and (t is not None or normalize(old) == normalize(q))]
+    if not same:
+        query("INSERT INTO questions(q, task_id, day, asked) VALUES(?,?,?,?)", (q, task_id, day, f"{now():%H:%M}"))
+
+def open_questions():
+    """Only today's: an answer about medicine must never turn up on another day."""
+    rows = query("""SELECT q.id, q.q, q.task_id, q.asked, t.name FROM questions q LEFT JOIN tasks t ON t.id=q.task_id
+                    WHERE q.day=? AND q.reply IS NULL AND q.closed=0 ORDER BY q.id""", (now().date().isoformat(),))
+    return [dict(zip(("id", "q", "task_id", "asked", "task"), r)) for r in rows]
+
+def close_questions(task_id):
+    query("UPDATE questions SET closed=1 WHERE task_id=?", (task_id,))
+
+def close_question(question_id):
+    query("UPDATE questions SET closed=1 WHERE id=?", (question_id,))
+
+def send_reply(question, text, done=False):
+    """The caretaker's answer. With done=True it also records the task, as told by the caretaker."""
+    day, at = now().date().isoformat(), f"{now():%H:%M}"
+    con = db()
+    with con:
+        sent = con.execute("UPDATE questions SET reply=?, replied=? WHERE id=? AND reply IS NULL AND closed=0",
+                           (text.strip(), at, question["id"])).rowcount
+        if sent and done:
+            if con.execute("INSERT OR IGNORE INTO done VALUES(?,?,?)", (question["task_id"], day, at)).rowcount:
+                con.execute("INSERT OR IGNORE INTO vouched VALUES(?,?,?)", (question["task_id"], day, at))
+            con.execute("INSERT OR IGNORE INTO checked VALUES(?,?)", (question["task_id"], day))
+    con.close()
+    return bool(sent)
+
+def new_reply():
+    """The newest reply the patient has not put away yet."""
+    row = query("""SELECT id, q, reply FROM questions WHERE day=? AND reply IS NOT NULL AND closed=0
+                   ORDER BY replied DESC, id DESC LIMIT 1""", (now().date().isoformat(),))
+    return dict(zip(("id", "q", "reply"), row[0])) if row else None
+
+def earlier_reply(text):
+    """What the family already said today, if this same question was asked before. Never used for tasks."""
+    for q, answer, at in query("""SELECT q, reply, replied FROM questions WHERE day=? AND reply IS NOT NULL
+                                  AND task_id IS NULL ORDER BY id DESC""", (now().date().isoformat(),)):
+        if normalize(q) == normalize(text):
+            return f"{FAMILY} told me at {nice(at)}: {answer}"
+
+SKIP = {"the", "a", "an", "is", "are", "am", "will", "be", "do", "does", "did", "to", "please", "s", "re", "ll", "so", "now"}
+SAME = {"my": "i", "me": "i", "im": "i", "your": "you", "coming": "come", "comes": "come", "going": "go", "goes": "go"}
+
+def key_words(text):
+    words = [w for part in normalize(text) for w in part.split("'")]
+    return {SAME.get(w, w) for w in words} - SKIP
+
+def about_medicine(text):
+    return bool(set(normalize(text)) & KINDS["medicine"])
+
+def saved_answers():
+    rows = query("SELECT id, q, reply, voice IS NOT NULL FROM answers ORDER BY id")
+    return [dict(zip(("id", "q", "reply", "has_voice"), r)) for r in rows]
+
+def save_answer(q, answer, voice=None):
+    """Returns a problem to show the caretaker, or None when saved."""
+    if any(about_medicine(line) for line in q.splitlines()):
+        return "Medicine questions are always answered from today's record, never from a saved answer."
+    if not answer.strip() or not all(key_words(line) for line in q.splitlines() if line.strip()) or not q.strip():
+        return "Please write the question and the answer."
+    query("INSERT INTO answers(q, reply, voice) VALUES(?,?,?)", (q.strip(), answer.strip(), voice))
+
+def remove_answer(answer_id):
+    query("DELETE FROM answers WHERE id=?", (answer_id,))
+
+def find_saved(text):
+    """The saved answer for this question. Strict on purpose: "when is Karim coming home?" must not get
+    the answer to "when is Sarah coming home?". One extra or missing word is fine in a longer question."""
+    said = key_words(text)
+    if not said or about_medicine(text):
+        return None
+    for a in saved_answers():
+        for line in a["q"].splitlines():
+            known = key_words(line)
+            if known and (said <= known or known <= said) and len(said & known) / len(said | known) >= 0.75 \
+                    and ("not" in said) == ("not" in known):
+                return a
+
+def voice_of(answer_id):
+    row = query("SELECT voice FROM answers WHERE id=?", (answer_id,))
+    return row[0][0] if row else None
 
 def check_missed(grace=30, window=180):
     """Alert for tasks that are `grace` to `window` minutes late. Older ones are ignored,
@@ -249,7 +383,11 @@ def item_memory(text):
         row = query("SELECT place, at FROM items WHERE name=?", (ask[1],))
         if row:
             return f"You told me on {row[0][1]}: {ask[1]}, {row[0][0]}."
+        told_today = earlier_reply(text)
+        if told_today:
+            return told_today
         notify(f"Patient is looking for: {ask[1]}")
+        ask_family(text)
         return IDK
     put = re.match(r"(?:i (?:put|kept|left) )?my (.+?) (?:is |are )?((?:on|in|under|near|beside) .+)$", s)
     if put and "not" not in s.split() and "?" not in text:
@@ -266,21 +404,27 @@ def daily_summary(at="21:00"):
     day = now().date().isoformat()
     if f"{now():%H:%M}" < at or query("SELECT 1 FROM summaries WHERE day=?", (day,)):
         return
-    lines = [f"{t['name']}: {'done ' + t['done_at'] if t['done_at'] else 'not recorded'}" for t in today_tasks()]
+    lines = [f"{t['name']}: {('done and checked ' if t['checked'] else 'said done ') + t['done_at'] if t['done_at'] else 'not recorded'}"
+             for t in today_tasks()]
     query("INSERT INTO summaries VALUES(?)", (day,))
     notify("Daily summary\n" + "\n".join(lines))
 def closest(tasks, current):
     """The task whose time is nearest to now."""
     return min(tasks, key=lambda t: abs(minutes(t["time"]) - current))
 
+ASKING = ("did ", "have ", "when ", "where", "what ", "who ", "why ", "how ", "is ", "are ", "can ", "will ", "do ", "does ")
+
 def reply(text):
     """Returns (answer, task_to_confirm). Answers are built only from saved records."""
     greeting = " ".join(normalize(text))
+    saved = find_saved(text)
     chat = small_talk(text)
-    if chat:
+    if chat and not saved:
         return chat, None
     if "?" in text or greeting.startswith(("did ", "have ", "when ", "where", "what ")):
         track_repeat(greeting)
+    if saved:
+        return f"{FAMILY} says: {saved['reply']}", None
     answer = item_memory(text)
     if answer:
         return answer, None
@@ -293,6 +437,7 @@ def reply(text):
         if late:
             t = late[0]
             notify_once(f"next-{t['id']}", f"Patient asked what's next. Not recorded: {t['name']}")
+            ask_family(f"Did I finish {t['name']}?", t["id"])
             return f"I have no record of {t['name']} ({nice(t['time'])}). Please ask {CARETAKER}.", None
         upcoming = [t for t in tasks if not t["done_at"] and minutes(t["time"]) > current]
         if upcoming:
@@ -305,8 +450,7 @@ def reply(text):
             # offer the task nearest to now, never one that is hours away
             return "Let me check before I save it.", closest(due, current)
         if already:
-            t = already[-1]
-            return f"Yes, you told me at {nice(t['done_at'])} that you finished {t['name']}.", None
+            return told(already[-1]), None
         t = found[0]
         return f"It's not time for {t['name']} yet. It is at {nice(t['time'])}.", None
     if intent == "not_done" and found:
@@ -320,13 +464,18 @@ def reply(text):
         # say what is NOT recorded first, so the answer never opens with "Yes" when something is unknown
         for t in sorted(relevant, key=lambda t: bool(t["done_at"])):
             if t["done_at"]:
-                lines.append(f"Yes, you told me at {nice(t['done_at'])} that you finished {t['name']} ({nice(t['time'])}).")
+                lines.append(told(t, f" ({nice(t['time'])})"))
             else:
                 notify_once(f"ask-{t['id']}", f"Patient asked about {t['name']}; nothing recorded.")
+                ask_family(f"Did I finish {t['name']}?", t["id"])
                 extra = " Don't take it until you've asked." if t["kind"] == "medicine" else ""
                 lines.append(f"{t['name']} ({nice(t['time'])}): {IDK}{extra}")
         return "\n\n".join(lines), None
-    if "?" in text:
+    if "?" in text or greeting.startswith(ASKING):  # speech has no question marks
+        told_today = earlier_reply(text)
+        if told_today:
+            return told_today, None
+        ask_family(text)
         # a real question we cannot answer from records: say so and tell the caretaker
         notify_once(f"question-{greeting}", f"Patient asked something I can't answer: {text}")
         return IDK, None

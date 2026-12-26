@@ -90,6 +90,72 @@ check("notify says True when it was sent", real_notify("Dinner") is True)
 check("calls for help are sent before older alerts", "HELP" in posted[0] and len(posted) == 3)
 core.requests.post = real_post
 
-total = len(CASES) + 7
+# The caretaker can confirm or undo what the patient said.
+def morning():
+    return next(t for t in core.today_tasks() if t["name"] == "Morning medicine")
+def ask():
+    return core.reply("did I take my morning medicine?")[0]
+check("an unchecked record never says Yes", ask().startswith("You told me at 2:00 PM"))
+core.confirm(morning()["id"], "13:59")
+check("confirming an older yes changes nothing", not morning()["checked"])
+core.confirm(morning()["id"], "14:00")
+check("a checked record says Yes and who checked", ask().startswith("Yes. You told me") and "checked it" in ask())
+before = core.last_change()
+core.undo(morning()["id"], "14:00")
+check("after undo the answer is I don't know", "I don't know" in ask() and "Don't take it" in ask())
+check("an undo is noticed by the patient's screen", core.last_change() != before)
+core.put_back(morning()["id"], "14:00")
+check("putting it back needs checking again", morning()["done_at"] == "14:00" and not morning()["checked"])
+core.undo(morning()["id"], "14:00")
+core.now = lambda: datetime(2026, 12, 26, 14, 5, tzinfo=core.TZ)
+core.mark_done(morning())
+check("a new yes after undo is saved and unchecked", morning()["done_at"] == "14:05" and not morning()["checked"])
+core.undo(morning()["id"], "14:05")
+core.now = lambda: datetime(2026, 12, 26, 9, 0, tzinfo=core.TZ)
+alerts.clear(); core.check_missed(); core.check_missed()
+check("an undone task can alert as not recorded, once", sum("Morning medicine" in a for a in alerts) == 1)
+
+# Questions go to the family, and their replies come back.
+core.now = lambda: datetime(2026, 12, 26, 14, 0, tzinfo=core.TZ)
+core.query("UPDATE questions SET closed=1")
+def waiting():
+    return [q["q"] for q in core.open_questions()]
+core.reply("did I take my afternoon medicine?"); core.reply("did I take my afternoon medicine?")
+check("an unknown task waits for the family once", waiting() == ["Did I finish Afternoon medicine?"])
+q = core.open_questions()[0]
+core.send_reply(q, "Yes, Afternoon medicine is done.", done=True)
+check("the reply reaches the patient", core.new_reply()["reply"].startswith("Yes") and not waiting())
+check("the family's yes is not put in the patient's mouth",
+      core.reply("did I take my afternoon medicine?")[0].startswith(f"Yes. {core.FAMILY} told me"))
+afternoon = next(t for t in core.today_tasks() if t["name"] == "Afternoon medicine")
+core.undo(afternoon["id"], "14:00")
+check("undoing it takes the reply away", core.new_reply() is None)
+core.reply("did I take my afternoon medicine?")
+core.send_reply(core.open_questions()[0], "Not yet.")
+check("not yet is never remembered as an answer", "I don't know" in core.reply("did I take my afternoon medicine?")[0])
+core.query("UPDATE questions SET closed=1")
+alerts.clear(); core.reply("when is Karim coming")
+check("a spoken question without a question mark reaches the family", waiting() == ["When is Karim coming"] and len(alerts) == 1)
+core.send_reply(core.open_questions()[0], "At five.")
+check("the same question later today gets the family's reply", core.reply("When is Karim coming?")[0].endswith("At five.") and not waiting())
+today = core.now
+core.now = lambda: datetime(2026, 12, 27, 9, 0, tzinfo=core.TZ)
+check("yesterday's reply is gone the next day", core.new_reply() is None and "I don't know" in core.reply("When is Karim coming?")[0])
+core.now = today
+
+# Saved answers: exact enough to be safe.
+check("a medicine answer cannot be saved", core.save_answer("Did I take my medicine?", "Yes") is not None)
+check("a saved answer needs both parts", core.save_answer("", "Yes") is not None and core.save_answer("Where are you?", " ") is not None)
+core.save_answer("When are you coming home?\nWhat time will you be home?", "At six, after work.", b"voice")
+core.save_answer("Where are you?", "At work, close by.")
+hits = {"when are you coming home": "At six", "When will you come home today?": "At six", "what time will you be home": "At six",
+        "where are you": "At work"}
+check("different ways of asking find it", all(h in core.reply(q)[0] for q, h in hits.items()))
+misses = ["when is Karim coming home?", "when am I going home?", "where am I?", "where is my wallet?", "when are you leaving home?",
+          "did I take my medicine when you came home?", "when is lunch?", "when are you not coming home?", "who are you?"]
+check("similar but different questions do not", not any("At six" in core.reply(q)[0] or "At work" in core.reply(q)[0] for q in misses))
+check("the recording comes back unchanged", core.voice_of(core.find_saved("when are you coming home")["id"]) == b"voice")
+
+total = len(CASES) + 28
 print(f"\n{total - bad} of {total} passed")
 sys.exit(1 if bad else 0)
