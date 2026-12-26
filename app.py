@@ -8,16 +8,31 @@ from gtts import gTTS
 import speech_recognition as sr
 
 st.set_page_config(page_title="Memory Buddy", page_icon="💚", initial_sidebar_state="collapsed")
-st.markdown(f"<style>{(Path(__file__).parent / 'style.css').read_text(encoding='utf-8')}</style>",
-            unsafe_allow_html=True)
+HERE = Path(__file__).parent
 
 PHONE = re.sub(r"[^0-9+]", "", os.getenv("CARETAKER_PHONE", ""))
 LENS_URL = os.getenv("MEMORY_LENS_URL", "http://127.0.0.1:8000")
 LATE = 30  # minutes after its time when a task moves from "Now" to "Not recorded"
 page = st.session_state.setdefault("page", "patient")
+css = "".join((HERE / f).read_text(encoding="utf-8")
+              for f in (["style.css", "caregiver.css"] if page == "caregiver" else ["style.css"]))
+st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
 def show(markup):
     st.markdown(markup, unsafe_allow_html=True)
+
+# One shape for every state: a full ring is written down, an open ring is not,
+# two linked rings mean the caregiver has been told. Words always say the same thing.
+RING = {"done": "yes", "due": "now", "late": "open", "later": "later"}
+
+def ring(kind):
+    return f"<span class='ring {kind}' aria-hidden='true'></span>"
+
+def answer_ring(text):
+    """Pick the ring for an answer. If any part is unknown, the ring stays open."""
+    if core.IDK in text or "no record" in text:
+        return "open"
+    return "yes" if re.match(r"Yes, you told me|You told me|Thank you\. I've noted|Okay, I've noted", text) else ""
 
 def go(name):
     st.session_state.page = name
@@ -67,10 +82,10 @@ def now_card():
             t = due[0]
             warn = (f"<div class='warn'>Not sure if you took it? Please ask {html.escape(core.CARETAKER)} "
                     "before taking it again.</div>") if t["kind"] == "medicine" else ""
-            show(f"<div class='now'><span class='ic {t['kind']}'></span><div><small>It's time for</small>"
-                 f"<b>{html.escape(t['name'])}</b></div></div>{warn}")
+            show(f"<div class='now'>{ring('now')}<small>It's time for</small>"
+                 f"<b>{html.escape(t['name'])}</b>{warn}</div>")
             if not st.session_state.get("pending"):  # never ask two questions at once
-                show("<div class='soft'>Have you done it?</div>")
+                show("<div class='ask'>Have you done it?</div>")
                 yes_or_unsure(t, f"now{t['id']}")
             key = f"spoken_{n.date()}_{t['id']}"
             if key not in st.session_state:
@@ -78,11 +93,10 @@ def now_card():
                 speak(f"It's time for {t['name']}")
         elif upcoming:
             t = upcoming[0]
-            show(f"<div class='now'><span class='ic {t['kind']}'></span><div><small>Next, at {nice(t['time'])}</small>"
-                 f"<b>{html.escape(t['name'])}</b></div></div>")
+            show(f"<div class='now'>{ring('later')}<small>Next, at {nice(t['time'])}</small>"
+                 f"<b>{html.escape(t['name'])}</b></div>")
         else:
-            show("<div class='now'><span class='ic heart'></span><div><small>For today</small>"
-                 "<b>Nothing else is planned</b></div></div>")
+            show(f"<div class='now'>{ring('yes')}<small>For today</small><b>Nothing else is planned</b></div>")
 
 @st.fragment(run_every="60s")
 def today_list():
@@ -92,10 +106,9 @@ def today_list():
         label = {"done": f"Done {nice(t['done_at'])}" if t["done_at"] else "", "due": "Now",
                  "late": "Not recorded", "later": "Later"}[s]
         part = "Morning" if t["time"] < "12:00" else "Afternoon" if t["time"] < "17:00" else "Evening"
-        rows[part] += (f"<div class='row {'now-row' if s == 'due' else ''}'>"
-                       f"<span class='ic {'check' if s == 'done' else 'light ' + t['kind']}'></span>"
-                       f"<div><b>{html.escape(t['name'])}</b><span class='soft'>{nice(t['time'])}</span></div>"
-                       f"<span class='pill {s}'>{label}</span></div>")
+        rows[part] += (f"<div class='row {s}'>{ring(RING[s])}"
+                       f"<div><b>{html.escape(t['name'])}</b>"
+                       f"<span class='soft'><i>{nice(t['time'])} ·</i> <i>{label}</i></span></div></div>")
     st.header("Today", anchor=False)
     show("".join(f"<div class='part'>{part}</div>{r}" for part, r in rows.items() if r)
          or "<p class='soft'>Nothing is planned yet.</p>")
@@ -107,7 +120,8 @@ def help_dialog(sent):
         msg = f"I've sent a message to {who}. If it's urgent, please call someone now."
     else:
         msg = f"I couldn't send a message to {who}. Please call someone now."
-    show(f"<div class='helpmsg'>{msg}</div>")
+    kind = "two" if sent else "open"
+    show(f"<div class='helpmsg {kind}'>{ring(kind)}{msg}</div>")
     if PHONE:
         show(f"<a class='call' href='tel:{PHONE}'>Call {who}</a>")
     if st.button("Close", width="stretch"):
@@ -116,7 +130,7 @@ def help_dialog(sent):
 
 def patient():
     with st.container(key="topbar", horizontal=True):
-        show("<div class='brand'><i class='ic heart'></i>Memory Buddy</div>")
+        show(f"<div class='brand'>{ring('two')}Memory Buddy</div>")
         st.button("Caregiver", on_click=go, args=("caregiver",))
     hour = core.now().hour
     st.title("Good morning" if hour < 12 else "Good afternoon" if hour < 17 else "Good evening", anchor=False)
@@ -125,7 +139,7 @@ def patient():
     with st.container(key="talk"):
         show("<div class='talk'>Tell me or ask me<span>Tap, speak, then tap again to stop</span></div>")
         clip = st.audio_input("Tap the microphone, speak, then tap stop", label_visibility="collapsed")
-        box = st.container()
+        box = st.container(key="answer")
         if clip and st.session_state.get("last_clip") != hash(clip.getvalue()):
             st.session_state.last_clip = hash(clip.getvalue())
             try:
@@ -145,18 +159,24 @@ def patient():
                     st.rerun()
         with box:
             if st.session_state.get("answer"):
+                kind = answer_ring(st.session_state.answer)
                 safe = html.escape(st.session_state.answer).replace("\n", "<br>")
-                show(f"<div class='answer' role='status'>{safe}</div>")
+                show(f"<div class='answer {kind}' role='status'>{ring(kind) if kind else ''}{safe}</div>")
             task = st.session_state.get("pending")
             if task:
                 st.subheader(f"Did you finish {task['name']} ({nice(task['time'])})?", anchor=False)
                 yes_or_unsure(task, "pending")
             if st.session_state.get("say"):
                 speak(st.session_state.pop("say"))
+                # Bring a new answer into view, however far down the page the person is.
+                st.html(f"""<script>/* {core.now().timestamp()} */
+                    setTimeout(() => document.querySelector(".st-key-answer")?.scrollIntoView({{block: "start",
+                        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}}), 250)
+                    </script>""", unsafe_allow_javascript=True)
 
     today_list()
     if LENS_URL.startswith(("http://", "https://")):
-        show(f"<a class='lens' href='{html.escape(LENS_URL, quote=True)}' target='_self'><span class='ic heart'></span>"
+        show(f"<a class='lens' href='{html.escape(LENS_URL, quote=True)}' target='_self'>{ring('two')}"
              "<span><b>My people</b><span class='soft'>See the faces of your family</span></span></a>")
 
     with st.container(key="helpbar"):
@@ -165,13 +185,13 @@ def patient():
                 sent = core.notify("HELP: the patient pressed the help button!")
             help_dialog(sent)
 
-def row(icon, title, note, pill="", kind=""):
-    return (f"<div class='row'>{icon}<div><b>{html.escape(title)}</b><span class='stamp'>{html.escape(note)}</span></div>"
-            + (f"<span class='pill {kind}'>{pill}</span>" if pill else "") + "</div>")
+def row(icon, title, note, pill="", needs=False):
+    return (f"<div class='row{' needs' if needs else ''}'>{icon}<div><b>{html.escape(title)}</b><span class='stamp'>{html.escape(note)}</span></div>"
+            + (f"<span class='pill'>{pill}</span>" if pill else "") + "</div>")
 
 def caregiver():
     with st.container(key="topbar", horizontal=True):
-        show("<div class='brand'><i class='ic heart'></i>Memory Buddy</div>")
+        show(f"<div class='brand'>{ring('two')}Memory Buddy</div>")
         st.button("Back to patient", on_click=go, args=("patient",))
     st.title("Caregiver", anchor=False)
     pin = os.getenv("CARETAKER_PIN")
@@ -190,8 +210,8 @@ def caregiver():
 
     with st.container(key="care"):
         if not os.getenv("NTFY_TOPIC"):
-            st.error("Alerts are not reaching your phone, including calls for help. "
-                     "Set NTFY_TOPIC and restart (see README).")
+            show("<div class='flag' role='alert'>Alerts are not reaching your phone, including calls for help. "
+                 "Set NTFY_TOPIC and restart (see README).</div>")
         with st.expander("Add a task", icon=":material/add:"):
             with st.form("add", clear_on_submit=True, border=False):
                 name = st.text_input("Task name", placeholder="e.g. Lunch, Night medicine")
@@ -203,20 +223,19 @@ def caregiver():
         tasks = core.today_tasks()
         missed = [t for t in tasks if state(t) == "late"]
         show("<div class='stats'>"
-             f"<div><b>{sum(state(t) == 'done' for t in tasks)}</b>done</div>"
-             f"<div><b>{len(missed)}</b>not recorded</div>"
-             f"<div><b>{sum(state(t) in ('due', 'later') for t in tasks)}</b>still to come</div></div>")
+             f"<div>{ring('yes')}<b>{sum(state(t) == 'done' for t in tasks)}</b>done</div>"
+             f"<div>{ring('open')}<b>{len(missed)}</b>not recorded</div>"
+             f"<div>{ring('later')}<b>{sum(state(t) in ('due', 'later') for t in tasks)}</b>still to come</div></div>")
         if missed:
             st.header("Please check", anchor=False)
-            show("".join(row(f"<span class='ic light {t['kind']}'></span>", t["name"], f"Due at {nice(t['time'])}",
-                             "Not recorded", "late") for t in missed))
+            show("".join(row(ring("open"), t["name"], f"Due at {nice(t['time'])}", "Not recorded") for t in missed))
 
         st.header("Recent alerts", anchor=False)
         alerts = ""
         for msg, sent in core.query("SELECT msg, sent FROM outbox ORDER BY id DESC LIMIT 20"):
             stamp, _, body = msg.partition(" - ")
             urgent = body.startswith("HELP:")
-            alerts += row("", body, stamp + ("" if sent else " · not sent to your phone"), "Help" if urgent else "", "bad")
+            alerts += row(ring("two") if sent else "", body, stamp + ("" if sent else " · not sent to your phone"), "Help" if urgent else "", urgent)
         show(alerts or "<p class='soft'>No alerts yet.</p>")
 
         st.header("Daily schedule", anchor=False)
@@ -224,7 +243,7 @@ def caregiver():
             show("<p class='soft'>No tasks yet. Add the first one above.</p>")
         for t in tasks:
             with st.container(key=f"task_{t['id']}", horizontal=True):
-                show(row(f"<span class='ic light {t['kind']}'></span>", t["name"], nice(t["time"])))
+                show(row("", t["name"], f"{nice(t['time'])} · {t['kind'].capitalize()}"))
                 if st.button("Remove", key=f"remove_{t['id']}", help=f"Remove {t['name']}"):
                     core.remove_task(t["id"])
                     st.rerun()

@@ -72,7 +72,7 @@ function say(text) {
 }
 
 function practiceMessage(title, text, buttonText, onClick) {
-  $('practiceCard').innerHTML = '<span class="result-icon">♡</span><h3 tabindex="-1">' + esc(title) + '</h3><p>' + esc(text) +
+  $('practiceCard').innerHTML = '<span class="result-icon two">♡</span><h3 tabindex="-1">' + esc(title) + '</h3><p>' + esc(text) +
     '</p><button class="' + (onClick ? 'primary' : 'outline') + '" id="practiceAction">' + esc(buttonText) + '</button>';
   $('practiceAction').onclick = onClick || (() => show('album'));
 }
