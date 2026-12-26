@@ -9,7 +9,7 @@ from datetime import datetime
 os.chdir(tempfile.mkdtemp())          # a brand-new empty buddy.db
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ.pop("GEMINI_API_KEY", None)  # test the keyword fallback, not the AI
-import core
+import core, phrases
 
 core.now = lambda: datetime(2026, 12, 26, 14, 0, tzinfo=core.TZ)
 alerts = []
@@ -34,7 +34,8 @@ CASES = [
     ("I prayed fajr", "Let me check", False),
     ("did I pray fajr?", "Fazr Prayer", True),
     ("I didn't eat lunch", "not marked", False),
-    ("I am feeling sad", "not sure I understood", False),
+    ("I am feeling sad", "not alone", True),
+    ("blah blah table", "not sure I understood", False),
     ("when is my doctor appointment?", "I don't know", True),
     ("my glasses are on the table", "noted", False),
     ("where are my glasses?", "on the table", False),
@@ -198,6 +199,137 @@ check("five wrong tries mean waiting, even with the right PIN", [core.try_pin("0
 core.now = lambda: datetime(2026, 12, 26, 14, 6, tzinfo=core.TZ)
 check("after the wait it opens again", core.try_pin("4826") == 0)
 
+# Spoken calls for help. A missed one is the worst mistake this app can make.
+core.save_setting("name", "Sarah"); core.save_setting("relation", "daughter")
+HELP = """help|help me|I need help|please somebody help|hello help me|I fell down|I've fallen and I can't get up|oh no I fell in the bathroom
+I think I fell|I hit my head|I think I broke my arm|I burnt my hand|I'm bleeding|I cut my finger and there is so much blood
+my chest hurts|my chest feels tight|my back is hurting badly|I have a terrible pain in my stomach|my arm feels numb|I am in pain
+my heart is beating fast|I am having a heart attack|I can't breathe properly|I feel dizzy|my head is spinning|I feel like I am going to faint
+I don't feel well|I'm not feeling good|I feel very sick|I vomited|I cannot see properly|I am lost|I got lost outside|I don't know where I am
+there is a stranger in the house|there's a man in my house|I smell smoke|the kitchen is on fire|I am locked in the bathroom
+I took my tablets twice|I swallowed too many pills|I took my medicine again|I want to die|someone come quickly
+someone is knocking and I'm scared help|I need a doctor|get me a doctor|please take me to the hospital|call an ambulance
+call Sarah|phone Sarah please|can you call my daughter|I want to speak to Sarah|can I talk to my daughter"""
+NOT_HELP = """I don't need help|thank you for your help|can you help me find my glasses|help me remember|it doesn't hurt anymore|I am not in pain
+I am not scared|I'm fine|I fell asleep after lunch|did I fall yesterday?|Sarah helped me with lunch|I lost my keys|I broke my glasses
+did I take my pain medicine|did I take my medicine twice?|I took my medicine|I had blood pressure medicine|I missed lunch|I had rice again for lunch
+the doctor is nice|when is my doctor appointment|I do not need a doctor|I went to the hospital last year|I need to call the shop
+did Sarah call|did I call Sarah|who called me|my hands are cold|I had two eggs for breakfast|I had a stroke of luck|what helps me sleep"""
+def lines(text):
+    return [x.strip() for x in text.replace("\n", "|").split("|")]
+for said in lines(HELP):
+    check(f"calls for help: {said!r}", core.calls_for_help(said))
+for said in lines(NOT_HELP):
+    check(f"does not call for help: {said!r}", not core.calls_for_help(said))
+alerts.clear(); core.query("UPDATE questions SET closed=1"); core.ask_help(); core.ask_help("I fell down")
+check("the family sees the words", alerts[-1] == "HELP: the patient said: I fell down" and [q["q"] for q in core.open_questions()] == ["I fell down"])
+
+# Any doubt about medicine: ask first. Nothing is recorded in this fresh space.
+fresh = core.new_family()
+with core.only(fresh):
+    core.now = lambda: datetime(2026, 12, 26, 14, 50, tzinfo=core.TZ)
+    core.add_example_day(); core.save_setting("name", "Sarah"); core.save_setting("relation", "daughter")
+    core.save_answer("When are you coming home?", "At six.")
+    DOUBT = """I don't remember if I took my pills|I'm not sure if I took my medicine|I forgot if I took my medicine|I think I took my medicine
+I might have taken the pills|did I already have my tablets|can I take my medicine again|can I have another tablet|should I take two pills
+did I take the white pill|how many pills should I take|did I take my insulin|do I need to take medicine now|when was my last medicine
+I forgot to take my medicine|I skipped my pills|I haven't taken my medicine"""
+    def careful(answer):
+        return "Don't take it until you've asked" in answer or "Please ask Sarah before you take" in answer
+    for said in lines(DOUBT):
+        answer, confirm = core.reply(said)
+        check(f"careful: {said!r} -> {answer!r}", careful(answer) and not confirm)
+    core.mark_done(next(t for t in core.today_tasks() if t["name"] == "Morning medicine"))
+    for said in ("can I take my medicine again", "I don't remember if I took my pills", "I haven't taken my medicine", "should I take another tablet"):
+        answer = core.reply(said)[0]
+        check(f"careful when one is recorded: {said!r} -> {answer!r}", answer.startswith("You told me at 2:50 PM") and careful(answer))
+    EVERYDAY = [("what day is it?", "Saturday, 26 December 2026"), ("tell me today's date", "Saturday"), ("is today Friday", "Saturday"),
+        ("I don't know what day it is", "Saturday"), ("what time is it", "2:50 PM"), ("hey what's the time now", "2:50 PM"),
+        ("is it morning or night", "afternoon"), ("what do I have to do today", "Asr Prayer at 4:00 PM"), ("what's my plan for today", "Still to come"),
+        ("what have I done today", "Morning medicine at 2:50 PM"), ("what did I do this morning", "Written down today"),
+        ("who are you", "Memory Buddy"), ("where am I", "can't see where you are"), ("who is Sarah", "Sarah is your daughter"),
+        ("is Sarah my daughter", "Sarah is your daughter"), ("what's my daughter's name", "Sarah is your daughter"), ("who is Karim", "look in People"),
+        ("when will Sarah be home", "At six"), ("when does my daughter get back", "At six"), ("when is Karim coming home", "I don't know"),
+        ("where is Sarah", "I've left Sarah a message"), ("I put my keys in the drawer", "noted"), ("where are the keys", "in the drawer"),
+        ("I can't find my keys", "in the drawer"), ("have you seen my wallet", "I don't know"), ("what time is lunch", "planned for 1:00 PM"),
+        ("is it time for my medicine", "Night medicine is at 9:00 PM"), ("I already ate it", "Let me check"), ("I don't know what to do", "Lunch"),
+        ("I am scared", "not alone"), ("I want to go home", "not alone"), ("I'm hungry", "message for Sarah"), ("I forgot to pray", "not time")]
+    for said, must_contain in EVERYDAY:
+        answer = core.reply(said)[0]
+        check(f"everyday: {said!r} -> {answer!r}", must_contain in answer)
+    core.save_setting("patient", "Rahima"); core.save_setting("home", "12 Lake Road")
+    check("name and home", "Rahima" in core.reply("who am I?")[0] and "12 Lake Road" in core.reply("where do I live")[0])
+    core.now = lambda: datetime(2026, 12, 27, 3, 5, tzinfo=core.TZ)
+    check("in the night", "night time" in core.reply("is it morning")[0] and "Sunday" in core.reply("what day is it")[0])
+
+# The optional AI may misread a sentence. Medicine must stay safe whatever it says.
+real_parse, core.llm_parse = core.llm_parse, None
+os.environ["GEMINI_API_KEY"] = os.environ["GEMINI_MODEL"] = "test"
+with core.only(fresh):
+    core.now = lambda: datetime(2026, 12, 28, 14, 50, tzinfo=core.TZ)
+    for wrong in ({"intent": "done", "ids": [2]}, {"intent": "next", "ids": []}, {"intent": "other", "ids": []}, {"intent": "not_done", "ids": [2]}):
+        core.llm_parse = lambda text, tasks: wrong
+        got = [core.reply(q) for q in ("I don't remember if I took my pills", "I forgot to take my medicine", "can I take my medicine again")]
+        check(f"careful even when the AI says {wrong}", all(careful(a) and not confirm for a, confirm in got))
+del os.environ["GEMINI_API_KEY"], os.environ["GEMINI_MODEL"]
+core.llm_parse = real_parse
+
+# Messages the patient recorded for themselves.
+MOMENTS = {"worried": ["I am scared", "I'm so worried about tomorrow", "I feel anxious"], "home": ["I want to go home", "please take me home"],
+           "alone": ["I feel so lonely", "nobody is here", "I miss my husband", "where is everyone"], "sad": ["I'm sad today", "I am upset"],
+           "confused": ["I am confused", "I don't know what is going on", "I don't understand what is happening"],
+           None: ["I am not scared", "what is happening today", "I want to go to the market", "what day is it", "I took my medicine"]}
+for moment, sentences in MOMENTS.items():
+    for said in sentences:
+        check(f"moment {moment}: {said!r} -> {phrases.moment(said)}", phrases.moment(said) == moment)
+mine = core.new_family()
+with core.only(mine):
+    clock = lambda h, m, day=26: setattr(core, "now", lambda: datetime(2026, 12, day, h, m, tzinfo=core.TZ))
+    hear = lambda said: core.comfort(said, core.reply(said)[0])
+    clock(10, 0)
+    check("nothing recorded: the usual kind reply", hear("I am scared") is None and core.reply("I am scared")[0].startswith("You're not alone"))
+    asked = core.own_question()
+    check("one question a day", asked in core.MOMENTS and core.save_own(asked, "Breathe slowly, you are safe.", b"me") is None and core.own_question() is None)
+    clock(10, 0, 27)
+    check("another question the next day", core.own_question() not in (None, asked))
+    core.own_done_today()
+    check("not today means not today", core.own_question() is None)
+    core.remove_own(asked)
+    check("medicine is never kept", core.save_own("worried", "take your pills twice", b"x") == core.NO_MEDICINE and not core.own_messages())
+    core.save_own("worried", "Breathe slowly, you are safe.", b"me")
+    core.save_own("worried", "something else", b"other")
+    check("a recording is never written over", core.own_voice("worried") == b"me")
+    core.save_own("home", "", b"unclear")
+    check("words that could not be read wait for the family", hear("I want to go home") is None)
+    core.play_own("home", True)
+    check("until the family turns it on", hear("I want to go home")["moment"] == "home")
+    check("they hear it when they feel that way", hear("I am scared")["words"].startswith("Breathe"))
+    check("the family is still told", any(q["q"] == "I am scared" for q in core.open_questions()))
+    for said in ("I'm worried about my medicine", "I am not scared", "what time is it", "hello", "I'm hungry"):
+        check(f"their message stays quiet: {said!r}", hear(said) is None)
+    check("too soon to say", core.own_report("worried")[0]["again"] is None)
+    clock(10, 30, 27); hear("I feel anxious")
+    clock(12, 0, 27)
+    check("said again within the hour, then not", [p["again"] for p in core.own_report("worried")] == [True, False])
+    check("no medicine through a correction", core.own_words("worried", "take a tablet") and core.own_messages()[0]["words"].startswith("Breathe"))
+    core.play_own("worried", False)
+    check("turned off means quiet", hear("I am scared") is None)
+    core.save_answer("I am scared", "I'm on my way home.")
+    core.play_own("worried", True)
+    check("the family's own answer comes first", hear("I am scared") is None)
+    core.save_setting("own_voice", "off"); clock(10, 0, 28)
+    check("the family can stop the daily question", core.own_question() is None)
+    copy = core.backup()
+other = core.new_family()
+with core.only(other):
+    check("a copy brings the messages back", core.restore(copy) and core.own_voice("worried") == b"me" and len(core.own_report("worried")) == 2)
+    import json
+    old = json.loads(copy); [old.pop(t) for t in ("mine", "felt")]; [old["settings"].pop(k) for k in ("relation", "patient", "home", "own_voice")]
+    check("a copy from an older version still works", core.restore(json.dumps(old).encode()) and not core.own_messages())
+    bad_copy = json.loads(copy); bad_copy["mine"][0][0] = "evil"
+    check("a copy with an unknown moment is refused", not core.restore(json.dumps(bad_copy).encode()))
+known_before = {mine, other}
+
 # Private spaces.
 os.environ["CARETAKER_PIN"], os.environ["CARETAKER_NAME"] = "server", "Demo"
 one, two = core.new_family(), core.new_family()
@@ -212,7 +344,7 @@ with core.only(two):
           and core.CARETAKER == "Rina" and core.reminder_voice(1) == b"sound" and core.voice_of(1) == b"voice" and not core.setting("pin"))
     broken = [b"", b"{}", b"[]", b"null", copy.replace(b"meal", b"evil"), copy.replace(b"10:00", b"25:99"), copy[:-9]]
     check("a broken copy changes nothing", not any(core.restore(b) for b in broken) and len(core.today_tasks()) == 1)
-check("made-up links open nothing", not core.known("0" * 16) and not core.known("../buddy") and set(core.families()) == {"", one, two})
+check("made-up links open nothing", not core.known("0" * 16) and not core.known("../buddy") and set(core.families()) == {"", one, two, fresh} | known_before)
 del os.environ["CARETAKER_PIN"], os.environ["CARETAKER_NAME"]
 
 total = ran

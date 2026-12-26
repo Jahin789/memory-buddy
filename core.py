@@ -3,11 +3,13 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 import requests
+import phrases
 
 TZ = ZoneInfo("Asia/Dhaka")
 KINDS = {
     "meal": {"breakfast", "lunch", "dinner", "snack", "snacks", "eat", "ate", "eaten", "food", "kheyechi", "khaisi"},
-    "medicine": {"medicine", "medicines", "med", "meds", "medication", "pill", "pills", "tablet", "oshudh"},
+    "medicine": {"medicine", "medicines", "med", "meds", "medication", "pill", "pills", "tablet", "tablets", "capsule",
+                 "capsules", "syrup", "insulin", "injection", "inhaler", "dose", "medicin", "medecine", "oshudh"},
     "prayer": {"prayer", "pray", "prayed", "namaz", "fazr", "juhur", "asr", "maghrib", "isha"},
 }
 # Different spellings of the same word, so "fajr" finds a task called "Fazr Prayer".
@@ -18,6 +20,7 @@ ALIASES = {"fajr": "fazr", "fojor": "fazr", "zuhr": "juhur", "dhuhr": "juhur", "
 EATING = {"eat", "ate", "eaten", "kheyechi", "khaisi"}
 
 GENERIC = {"prayer", "time", "the", "a", "my"}  # words that don't tell tasks apart
+PARTS = {"morning", "afternoon", "evening", "night"}  # alone, "this morning" is not about "Morning medicine"
 
 def now():
     return datetime.now(TZ)
@@ -102,6 +105,8 @@ def db():
     CREATE TABLE IF NOT EXISTS asks(q TEXT, at TEXT);
     CREATE TABLE IF NOT EXISTS summaries(day TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS notified(key TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS mine(moment TEXT PRIMARY KEY, words TEXT, voice BLOB, playing INTEGER);
+    CREATE TABLE IF NOT EXISTS felt(id INTEGER PRIMARY KEY, moment TEXT, said TEXT, at TEXT, played INTEGER);
       """)
     return con
 
@@ -131,6 +136,16 @@ def family_name():
     """The caretaker's name for the start of a sentence."""
     name = caretaker()
     return name[0].upper() + name[1:]
+
+def relation():
+    """What the caretaker is to the patient, as one or two words: "daughter"."""
+    typed = re.sub(r"^(?:their|your|my|the|his|her)\s+", "", setting("relation").strip().lower())
+    return typed or ("" if setting("name") else "daughter")
+
+def caretaker_words():
+    """Every word that means the caretaker: "sarah", "daughter"."""
+    words = re.findall(r"[a-z]+", f"{caretaker()} {relation()}".lower())
+    return {w for w in words if w not in SAME and w not in SKIP and w not in ("i", "you", "of", "in")}
 
 def idk():
     return "I don't know. Please ask {who}.".format(who=caretaker())
@@ -174,8 +189,9 @@ def try_pin(typed):
 
 # ---------- a copy the family can keep ----------
 COPY = {"tasks": (int, str, str, str, int), "done": (int, str, str), "checked": (int, str), "undone": (int, int, str, str),
-        "vouched": (int, str, str), "items": (str, str, str), "answers": (int, str, str, bytes), "reminders": (int, bytes)}
-COPIED_SETTINGS = ("name", "phone", "topic")  # never the PIN
+        "vouched": (int, str, str), "items": (str, str, str), "answers": (int, str, str, bytes), "reminders": (int, bytes),
+        "mine": (str, str, bytes, int), "felt": (int, str, str, str, int)}
+COPIED_SETTINGS = ("name", "phone", "topic", "relation", "patient", "home", "own_voice")  # never the PIN
 
 def backup():
     data = {"memory_buddy": 1, "settings": {k: setting(k) for k in COPIED_SETTINGS}}
@@ -193,7 +209,7 @@ def restore(raw):
         tables = {}
         for table, kinds in COPY.items():
             tables[table] = []
-            for row in data[table]:
+            for row in data.get(table, []) if table in ("mine", "felt") else data[table]:  # older copies have no such tables
                 if len(row) != len(kinds):
                     return False
                 clean_row = [base64.b64decode(v, validate=True) if kind is bytes and v is not None else v
@@ -201,9 +217,12 @@ def restore(raw):
                 if not all(type(v) is kind or (v is None and kind is bytes) for v, kind in zip(clean_row, kinds)):
                     return False
                 tables[table].append(clean_row)
-        if not all(t[2] in KINDS and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t[3]) for t in tables["tasks"]):
+        if not all(t[2] in KINDS and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t[3]) for t in tables["tasks"]) \
+                or not all(m[0] in MOMENTS for m in tables["mine"] + [f[1:] for f in tables["felt"]]):
             return False
-        settings = {k: data["settings"][k] for k in COPIED_SETTINGS}
+        for f in tables["felt"]:
+            datetime.fromisoformat(f[3])
+        settings = {k: data["settings"].get(k, "") for k in COPIED_SETTINGS}
         if not all(isinstance(v, str) for v in settings.values()) or not re.fullmatch(r"[\w-]*", settings["topic"]):
             return False
     except (ValueError, KeyError, TypeError, IndexError):
@@ -352,7 +371,7 @@ def tone(text):
     "yes" (checked), "told" (only said) or "" (anything else)."""
     if text.startswith((f"{family_name()} says: ", f"{family_name()} told me at ")):
         return "two"
-    if idk() in text or text.startswith("I have no record of "):
+    if idk() in text or text.startswith(("I have no record of ", "I don't know yet. ")):
         return "open"
     if text.startswith(("Yes. ", "You told me", "Thank you. I've noted", "Okay, I've noted")):
         return "yes" if all(line.startswith("Yes. ") for line in text.split("\n\n")) else "told"
@@ -361,9 +380,16 @@ def tone(text):
 # ---------- questions the family answers ----------
 HELP = -1  # stands in for a task when the question is "I need help"
 
-def ask_help():
-    """The help button. Unlike an alert, this waits for an answer, so the patient can see that someone is coming."""
-    ask_family("I need help", HELP)
+def ask_help(said=""):
+    """The help button, or a spoken call for help. Unlike an alert, this waits for an answer, so the patient can see
+    that someone is coming. Returns True only if the alert really went out."""
+    ask_family(said or "I need help", HELP)
+    if said:  # already waiting: show the newest words
+        query("UPDATE questions SET q=? WHERE day=? AND task_id=? AND reply IS NULL AND closed=0", (said, now().date().isoformat(), HELP))
+    return notify(f"HELP: the patient said: {said}" if said else "HELP: the patient pressed the help button!")
+
+def calls_for_help(text):
+    return phrases.calls_for_help(text, caretaker_words())
 
 def ask_family(q, task_id=None):
     """Put a question on the caretaker page, unless the same one is already waiting there."""
@@ -406,7 +432,9 @@ def new_reply():
     return dict(zip(("id", "q", "reply", "task_id"), row[0])) if row else None
 
 def earlier_reply(text):
-    """What the family already said today, if this same question was asked before. Never used for tasks."""
+    """What the family already said today, if this same question was asked before. Never used for tasks or medicine."""
+    if about_medicine(text):
+        return None
     for q, answer, at in query("""SELECT q, reply, replied FROM questions WHERE day=? AND reply IS NOT NULL
                                   AND task_id IS NULL ORDER BY id DESC""", (now().date().isoformat(),)):
         if normalize(q) == normalize(text):
@@ -421,7 +449,9 @@ SAME = {"my": "i", "me": "i", "im": "i", "your": "you", "coming": "come", "comes
 HARMLESS = {"you", "home", "come", "today", "tonight", "from", "work", "here", "again", "then"}
 
 def key_words(text):
-    words = {SAME.get(w, w) for part in normalize(text) for w in part.split("'")}
+    them = caretaker_words()  # "when is Sarah home?" and "when is my daughter home?" both mean "when are you home?"
+    text = re.sub(r"\bmy (\w+)", lambda m: "you" if m[1].lower() in them else m[0], text, flags=re.I)
+    words = {"you" if w in them else SAME.get(w, w) for part in normalize(text) for w in part.split("'")}
     if {"what", "time"} <= words:
         words = words - {"what", "time"} | {"when"}
     return words - SKIP
@@ -475,6 +505,78 @@ def check_missed(grace=30, window=180):
             if new:
                 notify("NOT recorded yet: {task} (due {at}). Please check.".format(task=t["name"], at=t["time"]))
 
+# ---------- messages from me, to me ----------
+# While they are well, the patient answers these in their own voice. On a harder day they hear it back.
+MOMENTS = {"worried": ("What calms you when you feel worried?", "When they feel worried"),
+           "home": ("What makes you feel at home?", "When they want to go home"),
+           "alone": ("Who cares about you? Say something about them.", "When they feel alone"),
+           "sad": ("What always makes you smile?", "When they feel sad"),
+           "confused": ("What would you like to hear on a confusing day?", "When they feel confused")}
+NOT_ALONE = "You're not alone"
+
+def own_messages():
+    rows = query("SELECT moment, words, playing FROM mine")
+    return sorted((dict(zip(("moment", "words", "playing"), r)) for r in rows), key=lambda m: list(MOMENTS).index(m["moment"]))
+
+def own_voice(moment):
+    row = query("SELECT voice FROM mine WHERE moment=?", (moment,))
+    return row[0][0] if row else None
+
+def own_question():
+    """The moment to ask about today, or None: one a day at most, and never one that is already recorded."""
+    today = now().date()
+    if setting("own_voice") == "off" or setting("own_asked") == today.isoformat():
+        return None
+    missing = [m for m in MOMENTS if m not in {own["moment"] for own in own_messages()}]
+    return missing[today.toordinal() % len(missing)] if missing else None
+
+def own_done_today():
+    save_setting("own_asked", now().date().isoformat())
+
+NO_MEDICINE = "Your family looks after medicine, so please say it again without that."
+
+def save_own(moment, words, voice):
+    """Keep what they said. Returns a problem to show them, or None. When the words could not be read, nobody can tell
+    whether they are about medicine, so it stays off until the family has listened. Never replaces an older one."""
+    if about_medicine(words):
+        return NO_MEDICINE
+    query("INSERT OR IGNORE INTO mine VALUES(?,?,?,?)", (moment, words.strip(), voice, int(bool(words.strip()))))
+    own_done_today()
+    notify("The patient recorded a message for themselves. " + ("You can listen to it under Family." if words.strip()
+           else "Please listen to it under Family, then turn it on."))
+
+def play_own(moment, on):
+    query("UPDATE mine SET playing=? WHERE moment=?", (int(on), moment))
+
+def own_words(moment, words):
+    """The family corrects what was heard. Returns a problem, or None."""
+    if about_medicine(words):
+        return "Messages about medicine are never played."
+    query("UPDATE mine SET words=? WHERE moment=?", (words.strip(), moment))
+
+def remove_own(moment):
+    query("DELETE FROM mine WHERE moment=?", (moment,))
+
+def comfort(text, answer):
+    """The patient's own message for this moment, when `answer` is the kind reply to a hard feeling. Also written down,
+    so the family can see whether it helps."""
+    moment = phrases.moment(text)
+    if not moment or not answer.startswith(NOT_ALONE) or about_medicine(text):
+        return None
+    own = next((m for m in own_messages() if m["moment"] == moment and m["playing"]), None)
+    query("INSERT INTO felt(moment, said, at, played) VALUES(?,?,?,?)", (moment, text, now().isoformat(), int(bool(own))))
+    return own
+
+def own_report(moment):
+    """Every time it was played: when, and whether they said it again within the hour (None while the hour is running)."""
+    said = [(datetime.fromisoformat(at), played) for at, played in query("SELECT at, played FROM felt WHERE moment=? ORDER BY id", (moment,))]
+    hour, report = timedelta(hours=1), []
+    for i, (at, played) in enumerate(said):
+        if played:
+            again = any(at <= later <= at + hour for later, _ in said[i + 1:])
+            report.append({"at": at, "again": True if again else None if now() < at + hour else False})
+    return report
+
 # ---------- understanding the patient ----------
 def keyword_parse(text, tasks):
     words = set(normalize(text))
@@ -485,18 +587,18 @@ def keyword_parse(text, tasks):
     # a task is named if its own words appear, e.g. "fajr" finds "Fazr Prayer"
     shared = {t["id"]: (set(normalize(t["name"])) - GENERIC) & words for t in tasks}
     # "afternoon medicine" must not also match "Morning medicine", which only shares "medicine"
-    named = [t for t in tasks if shared[t["id"]]
+    named = [t for t in tasks if shared[t["id"]] and (shared[t["id"]] - PARTS or t["kind"] in kinds)
              and not any(shared[t["id"]] < other for other in shared.values())]
     found = named or [t for t in tasks if t["kind"] in kinds]
     if not found:
         # "what is next" / "what should I do" only when no task was mentioned
-        if "next" in words or {"what", "should"} <= words:
+        if "next" in words or {"what", "should"} <= words or phrases.what_now(text):
             return {"intent": "next"}
         return {"intent": "other"}
-    negative = bool(words & {"not", "no", "haven't", "didn't", "don't", "never", "nai", "ni",
+    negative = phrases.not_done(text) or bool(words & {"not", "no", "haven't", "didn't", "don't", "never", "nai", "ni",
                               "will", "later"})  # "I will take it" is not done either
     asking = ("?" in text or bool(words & {"should", "can", "may"})
-              or lowered.startswith(("did", "have", "has", "do ", "when", "is ", "was ")))
+              or lowered.startswith(("did", "has", "have i", "have we", "do ", "does", "when", "is ", "was ", "what", "which", "how", "who", "where", "am ", "could", "will i")))
     ids = [t["id"] for t in found]
     if asking:
         return {"intent": "ask", "ids": ids}
@@ -580,23 +682,96 @@ def small_talk(text):
         return (SMALL_TALK["thank you"])
     return None
 
+def same_thing(a, b):
+    """ "glasses" and "reading glasses" are the same thing. "car keys" and "house keys" are not."""
+    a, b = ({w.rstrip("s") for w in name.split()} for name in (a, b))
+    return a <= b or b <= a
+
+PEOPLE = {"daughter", "son", "wife", "husband", "mother", "father", "mom", "mum", "dad", "sister", "brother", "family", "friend",
+          "doctor", "nurse", "grandson", "granddaughter", "children", "parents"}
+
 def item_memory(text):
-    s = " ".join(re.findall(r"[a-z']+", text.lower().replace("’", "'")))
-    ask = re.match(r"where(?:'s| is| are| did i (?:put|keep|leave))? my (.+)$", s)
-    if ask:
-        row = query("SELECT place, at FROM items WHERE name=?", (ask[1],))
-        if row:
-            return f"You told me on {row[0][1]}: {ask[1]}, {row[0][0]}."
+    lost, put = phrases.lost_thing(text), phrases.put_thing(text)
+    if lost and not set(lost[1].split()) & (PEOPLE | caretaker_words()):
+        whose, thing = lost
+        for name, place, at in query("SELECT name, place, at FROM items ORDER BY name=? DESC, rowid DESC", (thing,)):
+            if same_thing(name, thing):
+                day, _, clock = at.rpartition(" ")
+                when = "today" if day == f"{now():%d %b}" else f"on {day}"
+                return f"You told me {when} at {nice(clock)}: {name}, {place}."
         told_today = earlier_reply(text)
         if told_today:
             return told_today
-        notify(f"Patient is looking for: {ask[1]}")
+        if whose == "my" or not text.lower().startswith("where"):
+            notify(f"Patient is looking for: {thing}")
         ask_family(text)
         return idk()
-    put = re.match(r"(?:i (?:put|kept|left) )?my (.+?) (?:is |are )?((?:on|in|under|near|beside) .+)$", s)
-    if put and "not" not in s.split() and "?" not in text:
-        query("INSERT OR REPLACE INTO items VALUES(?,?,?)", (put[1], put[2], f"{now():%d %b %H:%M}"))
-        return f"Okay, I've noted: {put[1]}, {put[2]}."
+    if put and not lost:
+        query("INSERT OR REPLACE INTO items VALUES(?,?,?)", (*put, f"{now():%d %b %H:%M}"))
+        return f"Okay, I've noted: {put[0]}, {put[1]}."
+
+# ---------- everyday questions ----------
+def listed(tasks, at):
+    parts = ["{} at {}".format(t["name"], nice(t[at])) for t in tasks]
+    return ", ".join(parts[:-1]) + (" and " if len(parts) > 1 else "") + parts[-1]
+
+def ask_and_say(text, more=""):
+    """Not known: say so, and leave the question for the family."""
+    ask_family(text)
+    notify_once("question-" + " ".join(normalize(text)), f"Patient asked something I can't answer: {text}")
+    if set(re.findall(r"[a-z]+", text.lower())) & caretaker_words():  # never "ask Sarah" where Sarah is
+        return f"I don't know yet. I've left {caretaker()} a message." + more
+    return idk() + more
+
+def everyday(text):
+    """The day, the time, today's plan, and who and where the patient is. None when it is something else."""
+    kind, n, tasks = phrases.basic(text), now(), today_tasks()
+    clock = nice(f"{n:%H:%M}")
+    part = "night" if n.hour < 5 else "morning" if n.hour < 12 else "afternoon" if n.hour < 17 else "evening" if n.hour < 21 else "night"
+    if kind == "time":
+        return f"It's {clock}."
+    if kind == "part":
+        return f"It's {'night time' if part == 'night' else 'the ' + part}. The time is {clock}."
+    if kind == "date":
+        return f"Today is {n:%A}, {n.day} {n:%B %Y}."
+    if kind == "plan":
+        coming = [t for t in tasks if not t["done_at"] and minutes(t["time"]) > now_minutes()]
+        open_ones = [t for t in tasks if not t["done_at"] and minutes(t["time"]) <= now_minutes()]
+        lines = [f"Still to come today: {listed(coming, 'time')}."] if coming else []
+        if open_ones:
+            for t in open_ones:
+                ask_family(f"Did I finish {t['name']}?", t["id"])
+            lines.append(no_record(open_ones[-1]["name"], nice(open_ones[-1]["time"])))
+        return "\n\n".join(lines) or "Nothing else is planned for today."
+    if kind == "done":
+        done = [t for t in tasks if t["done_at"]]
+        return f"Written down today: {listed(done, 'done_at')}." if done else f"Nothing is written down yet today. Please ask {caretaker()}."
+    if kind == "app":
+        return "I'm Memory Buddy. I help you remember your day."
+    if kind == "face":
+        return "Tap \"Who is it?\" below, and I'll help you find out."
+    if kind == "me":
+        return f"Your name is {setting('patient')}." if setting("patient") else ask_and_say(text)
+    if kind == "home":
+        return f"Your home is {setting('home')}." if setting("home") else ask_and_say(text)
+    if kind == "where":  # the app does not know this, so it never guesses "at home"
+        home = f" Your home is {setting('home')}." if setting("home") else ""
+        return f"I can't see where you are.{home} If you want someone to come, tap \"I need help\"."
+    return who_is(text)
+
+def who_is(text):
+    s = phrases.plain(text)
+    m = (re.match(r"(?:who is|do i know) (?:my )?(.+)$", s) or re.match(r"is ([a-z ]+?) my [a-z]+$", s)
+         or re.match(r"what is (?:the name of )?my ([a-z]+)(?:'s)?(?: name| called)?$", s))
+    if not m or (s.startswith("what") and "name" not in s and "called" not in s):
+        return None
+    person = m[1].removesuffix("'s")
+    if set(person.split()) & caretaker_words():
+        if setting("name") and relation():
+            return f"{family_name()} is your {relation()}."
+        return f"{family_name()} helps take care of you."
+    if set(person.split()) & (PEOPLE - {"doctor", "nurse"}) or s.startswith(("who is", "do i know")) and len(person.split()) <= 2:
+        return ask_and_say(text, " You can also look in People, below.")
 
 def track_repeat(q, said):
     query("INSERT INTO asks VALUES(?,?)", (q, now().isoformat()))
@@ -617,26 +792,48 @@ def closest(tasks, current):
     """The task whose time is nearest to now."""
     return min(tasks, key=lambda t: abs(minutes(t["time"]) - current))
 
-ASKING = ("did ", "have ", "when ", "where", "what ", "who ", "why ", "how ", "is ", "are ", "can ", "will ", "do ", "does ")
+ASKING = ("did ", "have ", "when", "where", "what", "who", "why ", "how", "is ", "are ", "am ", "can ", "could ", "should ", "will ",
+          "do ", "does ", "has ", "was ", "which ")
 
 def reply(text):
     """Returns (answer, task_to_confirm). Answers are built only from saved records."""
     greeting = " ".join(normalize(text))
     saved = find_saved(text)
+    known = None if saved else everyday(text)
     chat = small_talk(text)
-    if chat and not saved:
+    if chat and not saved and not known:
         return chat, None
-    if "?" in text or greeting.startswith(("did ", "have ", "when ", "where", "what ")):
+    if "?" in text or greeting.startswith(("did ", "have ", "when", "where", "what", "who")):
         track_repeat(greeting, text)
     if saved:
         return "{who} says: {answer}".format(who=family_name(), answer=saved["reply"]), None
-    answer = item_memory(text)
+    answer = known or item_memory(text)
     if answer:
         return answer, None
+    if phrases.feels_bad(text) or phrases.needs_something(text):
+        ask_family(text)
+        notify_once("feeling-" + greeting, f"Patient said: {text}")
+        kind_words = NOT_ALONE if phrases.feels_bad(text) else "Okay"
+        return f"{kind_words}. I've left a message for {caretaker()}. If you want someone now, tap \"I need help\".", None
     tasks, current = today_tasks(), now_minutes()
+    if phrases.did_it(text):
+        due = [t for t in tasks if not t["done_at"] and 0 <= current - minutes(t["time"]) <= 180]
+        if due:
+            return "Let me check before I save it.", closest(due, current)
     p = understand(text, tasks)
+    if about_medicine(text) and p["intent"] in ("other", "next"):  # the AI did not see it: medicine always gets the careful answer
+        p = keyword_parse(text, tasks)
     found = [t for t in tasks if t["id"] in p.get("ids", [])]
     intent = p.get("intent")
+    if found and intent == "done" and phrases.not_done(text):
+        intent = "not_done"
+    medicine = about_medicine(text) or any(t["kind"] == "medicine" for t in found)
+    before_taking = " Don't take it until you've asked."
+    if medicine and (not found or phrases.LOOKS & set(normalize(text)) - {w for t in tasks for w in normalize(t["name"])}):
+        # nothing like "the white pill" is on the schedule, so no record can be about it
+        return ask_and_say(text, before_taking), None
+    if phrases.unsure(text) and (medicine or intent != "done") or medicine and greeting.startswith(ASKING):
+        intent = "ask" if found else intent  # a doubt is a question, whatever the rest of the sentence sounds like
     if intent == "next":
         late = [t for t in tasks if not t["done_at"] and 0 <= current - minutes(t["time"]) <= 180]
         if late:
@@ -659,30 +856,51 @@ def reply(text):
         t = found[0]
         return "It's not time for {task} yet. It is at {at}.".format(task=t["name"], at=nice(t["time"])), None
     if intent == "not_done" and found:
-        t = closest(found, current)
-        return "Okay. I have not marked {task} as done. Please do it when you can.".format(task=t["name"]), None
+        open_ones = [t for t in found if not t["done_at"]]
+        past = [t for t in open_ones if minutes(t["time"]) <= current]
+        recorded = [t for t in found if t["done_at"] and t["kind"] == "medicine"]  # comes before one that is hours away
+        t = closest(past or recorded or open_ones or found, current)
+        if not t["done_at"] and not past:
+            return f"It's not time for {t['name']} yet. It is at {nice(t['time'])}.", None
+        if t["kind"] != "medicine":
+            return "Okay. I have not marked {task} as done. Please do it when you can.".format(task=t["name"]), None
+        if t["done_at"]:  # it was written down before, and now they say they did not take it
+            ask_family(text)
+            notify_once(f"unsure-{t['id']}", f"Patient said: {text}")
+            return f"{told(t)} Please ask {caretaker()} before you take any more.", None
+        ask_family(f"Did I finish {t['name']}?", t["id"])
+        notify_once(f"ask-{t['id']}", f"Patient said: {text}")
+        return f"Okay. I have not marked {t['name']} as done. Please ask {caretaker()} before you take it.", None
     if intent == "ask" and found:
         relevant = [t for t in found if t["done_at"] or minutes(t["time"]) <= current]
+        coming = [t for t in found if not t["done_at"] and minutes(t["time"]) > current]
+        s = phrases.plain(text)
+        if relevant and coming and all(t["done_at"] for t in relevant) and re.search(r"\bwhen (?:is|do|can|should|will)\b|\btime for\b|\bwhat time\b|\bnext\b", s):
+            relevant = []
+            found = coming
         if not relevant:
             return "Not time yet. {task} is at {at}.".format(task=found[0]["name"], at=nice(found[0]["time"])), None
         lines = []
         # say what is NOT recorded first, so the answer never opens with "Yes" when something is unknown
         for t in sorted(relevant, key=lambda t: bool(t["done_at"])):
             if t["done_at"]:
-                lines.append(told(t, f" ({nice(t['time'])})"))
+                more = f" Please ask {caretaker()} before you take any more." if t["kind"] == "medicine" and (
+                    phrases.TAKING_MORE.search(s) or phrases.unsure(text)) else ""
+                lines.append(told(t, f" ({nice(t['time'])})") + more)
             else:
                 notify_once(f"ask-{t['id']}", "Patient asked about {task}; nothing recorded.".format(task=t["name"]))
                 ask_family("Did I finish {task}?".format(task=t["name"]), t["id"])
-                extra = " Don't take it until you've asked." if t["kind"] == "medicine" else ""
-                lines.append(f"{t['name']} ({nice(t['time'])}): {idk()}{extra}")
+                extra = before_taking if t["kind"] == "medicine" else ""
+                about = f"{t['name']} ({nice(t['time'])}):"
+                if re.search(r"\bwhat time\b|\bwhen (?:is|was)\b", s):  # the time is known, only "done or not" is unknown
+                    about = f"{t['name']} is planned for {nice(t['time'])}. Is it done?"
+                lines.append(f"{about} {idk()}{extra}")
         return "\n\n".join(lines), None
     if "?" in text or greeting.startswith(ASKING):  # speech has no question marks
         told_today = earlier_reply(text)
         if told_today:
             return told_today, None
-        ask_family(text)
         # a real question we cannot answer from records: say so and tell the caretaker
-        notify_once(f"question-{greeting}", "Patient asked something I can't answer: {q}".format(q=text))
-        return idk(), None
+        return ask_and_say(text), None
     # not understood and not a question: be kind, do not alert the caretaker
-    return "I'm not sure I understood. You can tell me about your meals, medicine or prayers, or ask what is next.", None
+    return "I'm not sure I understood. You can say it another way. If you want someone, tap \"I need help\".", None

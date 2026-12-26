@@ -29,6 +29,8 @@ LATE = 30  # minutes after its time when a task moves from "Now" to "Not recorde
 page = st.session_state.setdefault("page", "caregiver" if st.query_params.get("page") == "caregiver" else "patient")
 css = "".join((HERE / f).read_text(encoding="utf-8")
               for f in (["style.css", "caregiver.css"] if page == "caregiver" else ["style.css"]))
+if ".streamlit.app" in (st.context.url or "") and not st.context.is_embedded:
+    css += "@media(max-width:1000px){:root{--badge:46px}}"  # Streamlit's own badges would cover the help button
 st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
 def show(markup):
@@ -81,18 +83,29 @@ def state(t):
     return "later" if past < 0 else "due" if past <= LATE else "late"
 
 def set_answer(text, task=None, voice=None):
-    """`voice` is the id of a saved answer that was recorded by the family."""
+    """`voice` is the id of a saved answer that was recorded by the family, or the moment of the patient's own message."""
+    st.session_state.mine = None
     st.session_state.answer, st.session_state.pending, st.session_state.voice = text, task, voice
     st.session_state.say, st.session_state.heard = text, ""
     st.session_state.answered_at = core.last_change()
+
+def recorded(voice):
+    return core.own_voice(voice) if isinstance(voice, str) else core.voice_of(voice) if voice else None
 
 def say_again():
     st.session_state.say = st.session_state.answer
 
 def respond(text):
+    if core.calls_for_help(text):  # the same as pressing the button, which opens the help window
+        st.session_state.answer = st.session_state.pending = None
+        st.session_state.help_now = text
+        return
     answer, task = core.reply(text)
     saved = core.find_saved(text)
     set_answer(answer, task, saved["id"] if saved and saved["has_voice"] else None)
+    mine = core.comfort(text, answer)
+    if mine:  # their own voice, instead of the app's
+        st.session_state.mine, st.session_state.voice = mine["words"], mine["moment"]
     st.session_state.heard = text  # shown with the answer, so a misheard question is easy to notice
 
 def yes_or_unsure(task, key):
@@ -180,6 +193,51 @@ def now_card():
     if outdated():  # checked last, so a tap on the buttons above is never lost
         st.rerun()
 
+HOW = "Tap the microphone and say it to yourself. You'll hear it when you need it. Your family can hear it too."
+
+@st.dialog("From you, to you")
+def record_own(moment):
+    show(f"<div class='ownq'>{core.MOMENTS[moment][0]}</div>" + ("" if st.session_state.get(f"own_{moment}") else f"<p class='ownnote'>{HOW}</p>"))
+    clip = st.audio_input("Tap the microphone, speak, then tap stop", label_visibility="collapsed", key=f"own_{moment}")
+    voice = clip.getvalue() if clip else None
+    if voice and len(voice) > MAX_CLIP:
+        show(f"<p class='ownnote' role='status'>{TOO_LONG}</p>")
+    elif voice:
+        if st.session_state.get("own_clip") != hash(voice):
+            try:
+                words = listen(io.BytesIO(voice))
+            except Exception:  # not understood, or no connection: the family listens first
+                words = ""
+            st.session_state.own_clip, st.session_state.own_said = hash(voice), words
+        words = st.session_state.own_said
+        if core.about_medicine(words):
+            show(f"<p class='ownnote' role='status'>{core.NO_MEDICINE}</p>")
+        else:
+            show(f"<p class='ownnote' role='status'>{html.escape('I heard: ' + shorter(words)) if words else 'I have your message.'}</p>")
+            if st.button("Keep it", type="primary", width="stretch"):
+                core.save_own(moment, words, voice)
+                set_answer("Thank you. I'll keep it safe for you.")
+                st.rerun()
+    if st.button("Not now", width="stretch"):
+        st.rerun()
+
+def shorter(words, most=140):
+    """Long messages are heard in full, and shown only in part."""
+    return words if len(words) <= most else words[:most].rsplit(" ", 1)[0] + "…"
+
+def own_card():
+    """One gentle question a day, and never while something else is being asked."""
+    moment, tasks = core.own_question(), core.today_tasks()
+    if not moment or not tasks or st.session_state.get("pending") or any(state(t) == "due" for t in tasks):
+        return
+    with st.container(key="ownask"):
+        show(f"<div class='own'>{ring('told')}<div><small>From you, to you</small><b>{core.MOMENTS[moment][0]}</b></div></div>")
+        answer, later = st.columns(2)
+        if answer.button("Answer", key="own_answer", width="stretch"):
+            st.session_state.answer = None
+            record_own(moment)
+        later.button("Not today", key="own_later", width="stretch", on_click=core.own_done_today)
+
 @st.fragment(run_every="60s")
 def today_list():
     rows = {"Morning": "", "Afternoon": "", "Evening": ""}
@@ -196,7 +254,7 @@ def today_list():
          or "<p class='soft'>Nothing is planned yet.</p>")
 
 @st.fragment(run_every="4s")
-def help_status(sent):
+def help_status(sent, said=""):
     """First whether the message went out, then, as soon as the caregiver taps an answer, who is coming."""
     new = core.new_reply()
     if new and new["task_id"] == core.HELP:
@@ -205,14 +263,15 @@ def help_status(sent):
         kind, key = "two" if sent else "open", "help_said"
         msg = ("I've sent a message to {who}. If it's urgent, please call someone now." if sent
                 else "I couldn't send a message to {who}. Please call someone now.").format(who=core.CARETAKER)
-    show(f"<div class='helpmsg {kind}' role='status'>{ring(kind)}{html.escape(msg)}</div>")
+    heard = f"<small>You said: {html.escape(said)}</small>" if said else ""
+    show(f"<div class='helpmsg {kind}' role='status'>{ring(kind)}{heard}{html.escape(msg)}</div>")
     if not st.session_state.get(key):
         st.session_state[key] = True
         speak(msg)
 
 @st.dialog("Getting help")
-def help_dialog(sent):
-    help_status(sent)
+def help_dialog(sent, said=""):
+    help_status(sent, said)
     if PHONE:
         show(f"<a class='call' href='tel:{PHONE}'>{html.escape('Call {who}'.format(who=core.CARETAKER))}</a>")
     if st.button("Close", width="stretch"):
@@ -249,7 +308,12 @@ def patient():
                 safe = html.escape(st.session_state.answer).replace("\n", "<br>")
                 heard = st.session_state.get("heard")
                 heard = f"<small>{html.escape('You said: {text}'.format(text=heard))}</small>" if heard else ""
-                show(f"<div class='answer {kind}' role='status'>{ring(kind) if kind else ''}{heard}{safe}</div>")
+                if st.session_state.get("mine") is not None:
+                    words = st.session_state.mine
+                    words = f"<i>“{html.escape(shorter(words))}”</i>" if words else ""
+                    show(f"<div class='answer told mine' role='status'>{ring('told')}{heard}<small>From you, to you</small>{words}<em>{safe}</em></div>")
+                else:
+                    show(f"<div class='answer {kind}' role='status'>{ring(kind) if kind else ''}{heard}{safe}</div>")
                 if st.session_state.get("voice"):
                     st.button("Hear it again", key="again", width="stretch", on_click=say_again)
             task = st.session_state.get("pending")
@@ -258,10 +322,12 @@ def patient():
                 yes_or_unsure(task, "pending")
             if st.session_state.get("say"):
                 said, voice = st.session_state.pop("say"), st.session_state.get("voice")
-                speak(said, core.voice_of(voice) if voice else None)
+                speak(said, recorded(voice))
                 bring_into_view("answer")
     family_reply()
     now_card()
+    with st.container():  # always there, so the typing box below stays open when the card comes and goes
+        own_card()
     with st.container(key="more"):
         show("<div class='soft'>Or tap a question</div>")
         with st.container(key="ideas", horizontal=True):
@@ -276,8 +342,8 @@ def patient():
     today_list()
     help_bar()
 
-PLACES = (("My day", "patient", "album"), ("My people", "people", "album"),
-          ("Who is with me?", "people", "scan"), ("Practice names", "people", "practice"))
+PLACES = (("My day", "patient", "album"), ("People", "people", "album"), ("Who is it?", "people", "scan"),
+          ("Practice", "people", "practice"))  # short enough for one line, so the bar stays calm
 
 def help_bar():
     """The same bar on every patient screen: where to go, and help. It never moves."""
@@ -288,12 +354,12 @@ def help_bar():
                 active = here == (name, view)
                 with st.container(key=f"place_{'day' if name == 'patient' else view}{'_here' if active else ''}"):
                     st.button(label, key=f"go_{name}_{view}", width="stretch", on_click=go, args=(name, view))
-        if st.button("I need help", key="help", type="primary", width="stretch"):
+        pressed, said = st.button("I need help", key="help", type="primary", width="stretch"), st.session_state.pop("help_now", "")
+        if pressed or said:
             with st.spinner("Sending a message…"):
-                core.ask_help()
-                sent = core.notify("HELP: the patient pressed the help button!")
+                sent = core.ask_help(said)
             st.session_state.help_said = False
-            help_dialog(sent)
+            help_dialog(sent, said)
 
 def lens_moved():
     """Memory Lens can move by itself, for example "View my people" after a photo. Keep the bar in step with it."""
@@ -335,7 +401,7 @@ def questions():
         i, urgent = q["id"], q["task_id"] == core.HELP
         with st.container(key=f"question_{i}{'_help' if urgent else ''}"):
             show(row(ring("two" if urgent else "open"), "They need help" if urgent else q["q"],
-                     ("Pressed at {at}" if urgent else "Asked at {at}").format(at=nice(q["asked"]))))
+                     f"{'Pressed' if q['q'] == 'I need help' else 'Said “' + q['q'] + '”' if urgent else 'Asked'} at {nice(q['asked'])}"))
             quick = ()  # (button, what the patient reads, whether it records the task)
             if urgent:
                 quick = (("I'm on my way", "I'm on my way.", False), ("I'm calling you", "I'm calling you now.", False))
@@ -369,9 +435,16 @@ def details():
             name = st.text_input("Your name, as they know you", value=core.setting("name"), placeholder="Sarah")
             phone = st.text_input("Your phone number, for the Call button", value=core.setting("phone"),
                                   placeholder="+8801XXXXXXXXX")
+            relation = st.text_input("What you are to them", value=core.setting("relation"), placeholder="daughter")
+            patient_name = st.text_input("Their name, for “Who am I?”", value=core.setting("patient"), placeholder="Rahima")
+            # on the shared page anyone could ask for the address, so it is only for a private space
+            home = st.text_input("Their home address, for “Where do I live?”", value=core.setting("home")) if st.session_state.family else ""
             if st.form_submit_button("Save details", width="stretch"):
                 core.save_setting("name", name)
                 core.save_setting("phone", phone)
+                core.save_setting("relation", relation)
+                core.save_setting("patient", patient_name)
+                core.save_setting("home", home)
                 st.session_state.show_details = True
                 st.rerun()
         topic = core.setting("topic")
@@ -468,7 +541,51 @@ def saved_answers():
             show(row(ring("two"), a["q"].splitlines()[0], a["reply"] + (" · your voice" if a["has_voice"] else "")))
             st.button("Remove", key=f"drop_{a['id']}", on_click=core.remove_answer, args=(a["id"],))
 
-PHOTOS = ("Add, change or remove the people in My people. Photos stay on the device you add them on, "
+def ask_daily():
+    core.save_setting("own_voice", "" if st.session_state.own_daily else "off")
+
+def own_section():
+    """What the patient recorded for themselves: listen, turn off, and see whether it helps."""
+    st.header("Messages from them, to them", anchor=False)
+    show(f"<p class='soft'>{OWN}</p>")
+    st.toggle("Ask them one question a day", value=core.setting("own_voice") != "off", key="own_daily", on_change=ask_daily)
+    kept = core.own_messages()
+    for m in kept:
+        moment, on = m["moment"], m["playing"]
+        plays = core.own_report(moment)
+        with st.container(key=f"own_{moment}"):
+            show(row(ring("told" if on else "later"), core.MOMENTS[moment][1], "“" + m["words"] + "”" if m["words"] else
+                     "I couldn't read the words. Please listen, then turn it on.", "" if on else "Off"))
+            st.audio(core.own_voice(moment), format="audio/wav")
+            if plays:
+                last = plays[-1]
+                again = {True: "They said it again within the hour.", False: "They didn't say it again within the hour.",
+                         None: "It's too soon to see if it helped."}[last["again"]]
+                quiet, known = sum(p["again"] is False for p in plays), sum(p["again"] is not None for p in plays)
+                show(f"<p class='soft'>Last played {last['at'].day} {last['at']:%B}, {nice(f'{last['at']:%H:%M}')}. {again}"
+                     + (f" In all, they didn't say it again after {quiet} of {known} times." if known > 1 else "") + "</p>")
+            switch, drop = st.columns(2)
+            switch.button("Turn off" if on else "Turn on", key=f"own_switch_{moment}", width="stretch",
+                          type="secondary" if on else "primary", on_click=core.play_own, args=(moment, not on))
+            if st.session_state.get("own_drop") == moment:
+                drop.button("Remove for good", key=f"own_gone_{moment}", width="stretch", on_click=core.remove_own, args=(moment,))
+            else:
+                drop.button("Remove", key=f"own_drop_{moment}", width="stretch", on_click=st.session_state.update, args=({"own_drop": moment},))
+            with st.expander("Correct the words"):
+                with st.form(f"own_words_{moment}", border=False):
+                    words = st.text_area("What they said", value=m["words"])
+                    if st.form_submit_button("Save words", width="stretch"):
+                        problem = core.own_words(moment, words)
+                        if problem:
+                            show(f"<div class='flag' role='alert'>{problem}</div>")
+                        else:
+                            st.rerun()
+    if kept:
+        show("<p class='soft'>These may be impossible to record again, so keep a copy in Settings.</p>")
+
+OWN = ("While they're well, they answer a question in their own voice. When they later say they feel worried, alone, sad or "
+       "confused, or want to go home, they hear themselves. Turn off any message that upsets them or is no longer true.")
+PHOTOS = ("Add, change or remove the people they see under People. Photos stay on the device you add them on, "
           "so do this on the phone or tablet they use.")
 ANSWERS = ("For questions that come up again and again. Memory Buddy answers with your words, "
            "in your own voice if you record it.")
@@ -610,6 +727,7 @@ def caregiver():
             show(f"<p class='soft'>{PHOTOS}</p>")
             st.button("Open photos", key="photos", icon=":material/group:", width="stretch", on_click=go,
                       args=("photos", "settings", True))
+            own_section()
             saved_answers()
         with settings_tab:
             details()
