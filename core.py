@@ -15,6 +15,9 @@ KINDS = {
 ALIASES = {"fajr": "fazr", "fojor": "fazr", "zuhr": "juhur", "dhuhr": "juhur", "zohr": "juhur",
            "johor": "juhur", "magrib": "maghrib", "esha": "isha", "brakfast": "breakfast"}
 
+# In Bangla you "eat" medicine too, so these words alone do not mean a meal.
+EATING = {"eat", "ate", "eaten", "kheyechi", "khaisi"}
+
 GENERIC = {"prayer", "time", "the", "a", "my"}  # words that don't tell tasks apart
 
 def now():
@@ -24,6 +27,10 @@ def minutes(hhmm):
     """'13:30' -> 810 (minutes since midnight)."""
     h, m = hhmm.split(":")
     return int(h) * 60 + int(m)
+
+def nice(hhmm):
+    """'14:50' -> '2:50 PM', so answers match the times on the screen."""
+    return datetime.strptime(hhmm, "%H:%M").strftime("%I:%M %p").lstrip("0")
 
 def now_minutes():
     n = now()
@@ -70,8 +77,13 @@ def remove_task(task_id):
 
 # ---------- caretaker alerts ----------
 def notify(msg):
-    query("INSERT INTO outbox(msg) VALUES(?)", (f"{now():%d %b %H:%M} - {msg}",))
+    """Queue an alert and try to send it. Returns True only if it really went out."""
+    con = db()
+    with con:
+        alert = con.execute("INSERT INTO outbox(msg) VALUES(?)", (f"{now():%d %b %H:%M} - {msg}",)).lastrowid
+    con.close()
     flush()
+    return bool(query("SELECT sent FROM outbox WHERE id=?", (alert,))[0][0])
 
 def notify_once(key, msg):
     """Send an alert only the first time today for this key (stops alert spam)."""
@@ -83,11 +95,11 @@ def notify_once(key, msg):
         notify(msg)
 
 def flush():
-    """Send waiting alerts. Failed ones stay queued and are retried."""
+    """Send waiting alerts, calls for help first. Failed ones stay queued and are retried."""
     topic = os.getenv("NTFY_TOPIC")
     if not topic:
         return
-    for i, msg in query("SELECT id, msg FROM outbox WHERE sent=0 ORDER BY id"):
+    for i, msg in query("SELECT id, msg FROM outbox WHERE sent=0 ORDER BY msg LIKE '%- HELP:%' DESC, id"):
         try:
             requests.post(f"https://ntfy.sh/{topic}", data=msg.encode(), timeout=5).raise_for_status()
         except requests.RequestException:
@@ -122,8 +134,13 @@ def keyword_parse(text, tasks):
     words = set(normalize(text))
     lowered = " ".join(normalize(text))
     kinds = [k for k, v in KINDS.items() if words & v]
+    if "medicine" in kinds and "meal" in kinds and not words & (KINDS["meal"] - EATING):
+        kinds.remove("meal")  # "ami oshudh khaisi" is about medicine only
     # a task is named if its own words appear, e.g. "fajr" finds "Fazr Prayer"
-    named = [t for t in tasks if set(normalize(t["name"])) - GENERIC & words]
+    shared = {t["id"]: (set(normalize(t["name"])) - GENERIC) & words for t in tasks}
+    # "afternoon medicine" must not also match "Morning medicine", which only shares "medicine"
+    named = [t for t in tasks if shared[t["id"]]
+             and not any(shared[t["id"]] < other for other in shared.values())]
     found = named or [t for t in tasks if t["kind"] in kinds]
     if not found:
         # "what is next" / "what should I do" only when no task was mentioned
@@ -205,8 +222,10 @@ def small_talk(text):
     joined = " ".join(words)
     if not words or len(words) > 4 or "?" in text and "how are you" not in joined:
         return None
+    if any(set(words) & v for v in KINDS.values()):
+        return None  # "hi, I had lunch" is about lunch
     for phrase, answer in SMALL_TALK.items():
-        if phrase in joined:
+        if f" {phrase} " in f" {joined} ":  # whole words only: "this" and "kheyechi" contain "hi"
             return answer
     if set(words) & {"hi", "hii", "hiii", "hello", "hey"}:
         return SMALL_TALK["hello"]
@@ -265,10 +284,10 @@ def reply(text):
         if late:
             t = late[0]
             notify_once(f"next-{t['id']}", f"Patient asked what's next. Not recorded: {t['name']}")
-            return f"I have no record of {t['name']} ({t['time']}). Please ask {CARETAKER}.", None
+            return f"I have no record of {t['name']} ({nice(t['time'])}). Please ask {CARETAKER}.", None
         upcoming = [t for t in tasks if not t["done_at"] and minutes(t["time"]) > current]
         if upcoming:
-            return f"Next is {upcoming[0]['name']} at {upcoming[0]['time']}.", None
+            return f"Next is {upcoming[0]['name']} at {nice(upcoming[0]['time'])}.", None
         return "Nothing else is planned for today.", None
     if intent == "done" and found:
         already = [t for t in found if t["done_at"]]
@@ -278,24 +297,25 @@ def reply(text):
             return "Let me check before I save it.", closest(due, current)
         if already:
             t = already[-1]
-            return f"Yes, you told me at {t['done_at']} that you finished {t['name']}.", None
+            return f"Yes, you told me at {nice(t['done_at'])} that you finished {t['name']}.", None
         t = found[0]
-        return f"It's not time for {t['name']} yet. It is at {t['time']}.", None
+        return f"It's not time for {t['name']} yet. It is at {nice(t['time'])}.", None
     if intent == "not_done" and found:
         t = closest(found, current)
         return f"Okay. I have not marked {t['name']} as done. Please do it when you can.", None
     if intent == "ask" and found:
         relevant = [t for t in found if t["done_at"] or minutes(t["time"]) <= current]
         if not relevant:
-            return f"Not time yet. {found[0]['name']} is at {found[0]['time']}.", None
+            return f"Not time yet. {found[0]['name']} is at {nice(found[0]['time'])}.", None
         lines = []
-        for t in relevant:
+        # say what is NOT recorded first, so the answer never opens with "Yes" when something is unknown
+        for t in sorted(relevant, key=lambda t: bool(t["done_at"])):
             if t["done_at"]:
-                lines.append(f"Yes, you told me at {t['done_at']} that you finished {t['name']} ({t['time']}).")
+                lines.append(f"Yes, you told me at {nice(t['done_at'])} that you finished {t['name']} ({nice(t['time'])}).")
             else:
                 notify_once(f"ask-{t['id']}", f"Patient asked about {t['name']}; nothing recorded.")
                 extra = " Don't take it until you've asked." if t["kind"] == "medicine" else ""
-                lines.append(f"{t['name']} ({t['time']}): {IDK}{extra}")
+                lines.append(f"{t['name']} ({nice(t['time'])}): {IDK}{extra}")
         return "\n\n".join(lines), None
     if "?" in text:
         # a real question we cannot answer from records: say so and tell the caretaker

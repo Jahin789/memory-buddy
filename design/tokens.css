@@ -1,0 +1,17 @@
+/* Made by design/build.py */
+:root{
+  --primary:#4a2545;--live:#872c70;--yes:#36551a;--open:#3a4a82;--two:#0e5561;--attention:#f2b33d;--yes-tint:#e6eeda;--open-tint:#e2e7f6;--two-tint:#d9ecef;--live-tint:#f6e3f0;--p-bg:#fff4e8;--p-card:#fffcf8;--p-line:#e8d5c1;--p-ink:#2e1f2b;--p-soft:#544350;--c-bg:#f1f4f8;--c-card:#ffffff;--c-line:#ccd5e0;--c-ink:#17212e;--c-soft:#414d5e;--on-primary:#fffcf8;
+  --p-font:"Hind Siliguri",system-ui,sans-serif;--c-font:"Anek Bangla",system-ui,sans-serif;
+  --p-headline:min(2.25rem,15.5vw);--p-body:1.5rem;--p-kind:1.375rem;--p-button:1.625rem;
+  --c-h1:1.75rem;--c-h2:1.25rem;--c-body:1rem;--c-caption:.9375rem;--c-micro:.875rem;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;--s8:64px;--s9:96px;
+  --p-target:72px;--c-target:48px;--r-button:24px;--r-card:16px;--r-frame:32px;
+  --shadow-press:0 2px 0 #2e1f2b40;--shadow-card:0 1px 3px #17212e24;
+  --fast:200ms;--base:250ms;--answer:300ms;--breath:1200ms;--ease:cubic-bezier(.2,.8,.2,1);
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --primary:#e3bfdd;--live:#efa9d8;--yes:#b9d99a;--open:#b9c6f3;--two:#93d3de;--attention:#f2b33d;--yes-tint:#27311d;--open-tint:#232944;--two-tint:#17333a;--live-tint:#3a2134;--p-bg:#211820;--p-card:#2e2430;--p-line:#54424f;--p-ink:#fbefe4;--p-soft:#dccbd3;--c-bg:#111820;--c-card:#1b2530;--c-line:#3a4757;--c-ink:#eef3f8;--c-soft:#c3cedb;--on-primary:#211820;
+}}
+:root[data-theme=dark]{
+  --primary:#e3bfdd;--live:#efa9d8;--yes:#b9d99a;--open:#b9c6f3;--two:#93d3de;--attention:#f2b33d;--yes-tint:#27311d;--open-tint:#232944;--two-tint:#17333a;--live-tint:#3a2134;--p-bg:#211820;--p-card:#2e2430;--p-line:#54424f;--p-ink:#fbefe4;--p-soft:#dccbd3;--c-bg:#111820;--c-card:#1b2530;--c-line:#3a4757;--c-ink:#eef3f8;--c-soft:#c3cedb;--on-primary:#211820;
+}

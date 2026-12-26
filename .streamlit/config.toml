@@ -1,10 +1,13 @@
 [theme]
 base = "light"
-primaryColor = "#2F7D6B"
-backgroundColor = "#FFF7EA"
-secondaryBackgroundColor = "#F3E6D0"
-textColor = "#2B2B2B"
-font = "sans serif"
+primaryColor = "#4a2545"
+backgroundColor = "#fff4e8"
+secondaryBackgroundColor = "#fffcf8"
+textColor = "#2e1f2b"
+font = "'Hind Siliguri', system-ui, -apple-system, 'Segoe UI', sans-serif"
+
+[server]
+enableStaticServing = true  # serves the fonts in static/
 
 [client]
 toolbarMode = "minimal"

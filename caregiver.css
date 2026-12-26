@@ -1,0 +1,23 @@
+/* Caregiver page: slate and denser. Loaded after style.css, only on that page. */
+:root{--bg:#f1f4f8;--card:#fff;--line:#ccd5e0;--ink:#17212e;--soft:#414d5e;--font:"Anek Bangla",system-ui,sans-serif;}
+html{font-size:16px}
+.block-container{max-width:760px;padding-bottom:3rem}
+h1{font-size:1.75rem!important;font-weight:700!important}.block-container h2{font-size:1.25rem!important}
+.stButton button,.stFormSubmitButton button{min-height:48px;border-radius:16px}
+.stButton button p,.stFormSubmitButton button p{font-size:1rem}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+.stats div{background:var(--card);border-radius:16px;padding:.9rem 1rem;box-shadow:var(--shadow);color:var(--soft);font-size:.9375rem;line-height:1.3}
+.stats .ring{width:1.9rem;height:1.9rem}
+.stats b{display:block;font-size:1.75rem;line-height:1.3;color:var(--ink);margin-top:.3rem}
+.row{border:0;border-radius:16px;box-shadow:var(--shadow);padding:.75rem 1rem;min-height:64px}
+.row b{font-size:1rem}.row .stamp{font-size:.9375rem;color:var(--soft)}.row .ring{width:2.1rem;height:2.1rem}
+.pill{font-size:.875rem;font-weight:600;border-radius:99px;padding:.2rem .7rem;white-space:nowrap;background:var(--attention);color:#17212e}
+.row.needs{background:var(--attention);color:#17212e}.row.needs .stamp{color:#17212e}.row.needs .ring{background:#17212e}.row.needs .pill{background:#17212e;color:#fff}
+.flag{background:var(--attention);color:#17212e;border-radius:16px;padding:.9rem 1.1rem;font-weight:600}
+[data-testid="stAlert"]>div{background:var(--attention)!important;color:#17212e!important;border-radius:16px}
+.stApp input{min-height:48px;font-size:1rem!important}
+[data-testid="stExpander"] details,[data-testid="stForm"]{border-radius:16px;background:var(--card)}
+[class*="st-key-task_"]{align-items:center;flex-wrap:nowrap!important;gap:.6rem}
+[class*="st-key-task_"]>div:first-child{flex:1!important;width:auto!important;min-width:0}
+[class*="st-key-task_"]>div:last-child{flex:none!important}
+[class*="st-key-task_"] .row{margin:0}
