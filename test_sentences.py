@@ -3,13 +3,13 @@
 It uses a throwaway database and a pretend clock (Saturday 14:00), so it never touches
 your real buddy.db and never sends alerts. Add your own sentences to CASES at the bottom.
 """
-import os, sys, tempfile
+import json, os, sys, tempfile
 from datetime import datetime
 
 os.chdir(tempfile.mkdtemp())          # a brand-new empty buddy.db
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ.pop("GEMINI_API_KEY", None)  # test the keyword fallback, not the AI
-import core, phrases
+import core, meaning, phrases
 
 core.now = lambda: datetime(2026, 12, 26, 14, 0, tzinfo=core.TZ)
 alerts = []
@@ -443,6 +443,87 @@ with core.only(core.new_family()):
     check("patterns: summary says it is not a measurement", "not medical measurements" in plain)
     os.environ.pop("GEMINI_API_KEY", None)
     check("patterns: without Gemini the plain summary is used", core.ai_summary(rows) == (plain, False))
+
+for said, want in [("I had two lots of tablets this morning", True), ("I took a second dose of my medicine", True), ("I'm wheezing something terrible", True),
+                   ("I feel like I'm about to keel over", True), ("there's water coming through the roof", True), ("I'd rather not wake up tomorrow", True),
+                   ("I don't see the point in going on", True), ("I took two pills", False), ("I took both tablets", False), ("the water is coming down the river", False),
+                   ("I'd rather not wake up early tomorrow", False), ("what's the point of life insurance", False)]:
+    check(f"call for help {want}: {said}", core.calls_for_help(said) == want)
+
+# ---------- the meaning model (meaning.py): what it may never do, whatever it says ----------
+real_guess = meaning.guess
+everything = [c[0] for c in CASES] + [s for v in UNSEEN.values() for s in v]
+before = {}
+meaning.guess = lambda text, least=0: None  # the rules alone
+with core.only(core.new_family()):
+    core.add_example_day()
+    for s in everything:
+        before[s] = core.calls_for_help(s), core.reply(s)
+for worst in core.WONDER:  # the worst possible model: it sees the same hard moment in every sentence
+    meaning.guess = lambda text, least=0, worst=worst: worst
+    with core.only(core.new_family()):
+        core.add_example_day()
+        helps = kept = medicine = quiet = True
+        for s in everything:
+            alerts.clear()
+            helps &= core.calls_for_help(s) == before[s][0]
+            answer, then = core.reply(s)
+            if then and "wondered" in then:
+                quiet &= not alerts
+                medicine &= not core.about_medicine(s)
+                kept &= not before[s][0] or core.calls_for_help(s)
+            elif core.about_medicine(s):
+                medicine &= answer == before[s][1][0]
+        done = [t for t in core.today_tasks() if t["done_at"]]
+    check(f"a model that always says {worst}: every call for help still goes out", helps and kept)
+    check(f"a model that always says {worst}: medicine answers do not change", medicine)
+    check(f"a model that always says {worst}: it only asks, nobody is told and nothing is marked", quiet and not done)
+meaning.guess = lambda text, least=0: "worried"
+with core.only(core.new_family()):
+    core.save_setting("topic", "x")
+    alerts.clear()
+    said, asked = core.reply("my stomach is all in knots")
+    check("it asks before it acts", said == "Are you feeling worried?" and not alerts)
+    said = core.wondered_yes(asked)
+    check("after a yes: the kind answer, and the family is told", said.startswith(core.NOT_ALONE) and len(alerts) == 1)
+    check("after a yes: their words are remembered", core.their_words()[0]["phrase"] == "my stomach is all in knots")
+    check("the next time it does not ask", core.reply("my stomach is all in knots")[0].startswith(core.NOT_ALONE))
+    _, asked = core.reply("the soup is on the stove, he said")
+    check("after a no: nobody is told", "Okay" in core.wondered_no(asked) and len(alerts) == 1)
+    check("after a no: not asked the same again today", core.reply("the soup is on the stove, he said")[1] is None)
+    core.save_own("worried", "I am safe, my garden is outside", b"voice")
+    check("their own voice plays for their own words", core.comfort("my stomach is all in knots", core.reply("my stomach is all in knots")[0])["moment"] == "worried")
+    check("words about medicine cannot be taught", core.teach("where is my white pill", "home") and len(core.their_words()) == 1)
+    copy = core.backup()
+    with core.only(core.new_family()):
+        check("a copy brings their words back", core.restore(copy) and core.their_words()[0]["moment"] == "worried")
+        old = json.loads(copy)
+        del old["words"]
+        check("an older copy still works", core.restore(json.dumps(old).encode()) and core.their_words() == [])
+meaning.guess = lambda text, least=0: "help"
+with core.only(core.new_family()):
+    alerts.clear()
+    _, asked = core.reply("I've come over all funny")
+    core.check_silence()
+    check("no answer yet: waits two minutes", not alerts)
+    clock = core.now
+    core.now = lambda: clock() + core.timedelta(minutes=3)
+    core.check_silence()
+    core.check_silence()
+    check("no answer to the help question: the family is told, once", len(alerts) == 1 and "got no answer" in alerts[0])
+    core.now = clock
+    _, asked = core.reply("I've come over all funny")
+    check("a yes to needing someone opens help, and is never learned", core.wondered_yes(asked) is None and core.their_words() == [])
+meaning.guess = real_guess
+if meaning.parts():  # these need the model's own files
+    with core.only(core.new_family()):
+        core.teach("I need to see the blue door", "home")
+        check("their words, said differently", core.moment_of("take me to the blue door") == "home")
+        check("their words never hide a likely call for help", core.moment_of("I've gone down by the blue door and I can't get up") is None)
+        check("other sentences are not their words", core.moment_of("the door bell is ringing") is None)
+        check("it asks about help", core.reply("I've come over all funny")[1]["moment"] == "help")
+        check("ordinary talk is left alone", core.reply("my grandson is coming at four")[1] is None)
+        check("the family can see why", "medicine" in core.explain("I took my tablets"))
 
 total = ran
 print(f"\n{total - bad} of {total} passed")

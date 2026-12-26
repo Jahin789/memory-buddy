@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 import requests
-import phrases
+import meaning, phrases
 
 LOADED = datetime.now().timestamp()  # app.py loads this file again when it is newer on disk
 TZ = ZoneInfo("Asia/Dhaka")
@@ -109,6 +109,8 @@ def db():
     CREATE TABLE IF NOT EXISTS summaries(day TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS notified(key TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS mine(moment TEXT PRIMARY KEY, words TEXT, voice BLOB, playing INTEGER);
+    CREATE TABLE IF NOT EXISTS words(phrase TEXT PRIMARY KEY, moment TEXT, told_by TEXT);
+    CREATE TABLE IF NOT EXISTS wondered(id INTEGER PRIMARY KEY, moment TEXT, said TEXT, at TEXT, answer TEXT DEFAULT '');
     CREATE TABLE IF NOT EXISTS felt(id INTEGER PRIMARY KEY, moment TEXT, said TEXT, at TEXT, played INTEGER);
       """)
     return con
@@ -193,7 +195,7 @@ def try_pin(typed):
 # ---------- a copy the family can keep ----------
 COPY = {"tasks": (int, str, str, str, int), "done": (int, str, str), "checked": (int, str), "undone": (int, int, str, str),
         "vouched": (int, str, str), "items": (str, str, str), "answers": (int, str, str, bytes), "reminders": (int, bytes),
-        "mine": (str, str, bytes, int), "felt": (int, str, str, str, int)}
+        "mine": (str, str, bytes, int), "words": (str, str, str), "felt": (int, str, str, str, int)}
 COPIED_SETTINGS = ("name", "phone", "topic", "relation", "patient", "home", "own_voice")  # never the PIN
 
 def backup():
@@ -212,7 +214,7 @@ def restore(raw):
         tables = {}
         for table, kinds in COPY.items():
             tables[table] = []
-            for row in data.get(table, []) if table in ("mine", "felt") else data[table]:  # older copies have no such tables
+            for row in data.get(table, []) if table in ("mine", "felt", "words") else data[table]:  # older copies have no such tables
                 if len(row) != len(kinds):
                     return False
                 clean_row = [base64.b64decode(v, validate=True) if kind is bytes and v is not None else v
@@ -221,7 +223,8 @@ def restore(raw):
                     return False
                 tables[table].append(clean_row)
         if not all(t[2] in KINDS and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t[3]) for t in tables["tasks"]) \
-                or not all(m[0] in MOMENTS for m in tables["mine"] + [f[1:] for f in tables["felt"]]):
+                or not all(m[0] in MOMENTS for m in tables["mine"] + [f[1:] for f in tables["felt"]]) \
+                or not all(w[1] in WONDER for w in tables["words"]):
             return False
         for f in tables["felt"]:
             datetime.fromisoformat(f[3])
@@ -578,15 +581,130 @@ def own_words(moment, words):
 def remove_own(moment):
     query("DELETE FROM mine WHERE moment=?", (moment,))
 
-def comfort(text, answer):
+def comfort(text, answer, moment=None):
     """The patient's own message for this moment, when `answer` is the kind reply to a hard feeling. Also written down,
     so the family can see whether it helps."""
-    moment = phrases.moment(text)
+    moment = moment or moment_of(text)
     if not moment or not answer.startswith(NOT_ALONE) or about_medicine(text):
         return None
     own = next((m for m in own_messages() if m["moment"] == moment and m["playing"]), None)
     query("INSERT INTO felt(moment, said, at, played) VALUES(?,?,?,?)", (moment, text, now().isoformat(), int(bool(own))))
     return own
+
+# ---------- what they mean ----------
+# The rules in phrases.py come first. When they find nothing, a small trained model (meaning.py) may ask one of these.
+# It never acts by itself: only a Yes, or words the family has taught, leads anywhere.
+WONDER = {"help": ("Do you need someone right now?", "They need someone now"), "home": ("Do you want to go home?", "They want to go home"),
+          "worried": ("Are you feeling worried?", "They feel worried"), "alone": ("Are you feeling alone?", "They feel alone"),
+          "sad": ("Are you feeling sad?", "They feel sad"), "confused": ("Are you feeling mixed up?", "They feel confused")}
+SILENCE = 2  # minutes without an answer to "Do you need someone right now?" before the family is told
+
+def their_words():
+    return [dict(zip(("phrase", "moment", "told_by"), r)) for r in query("SELECT phrase, moment, told_by FROM words ORDER BY rowid DESC")]
+
+def teach(phrase, moment, told_by="family"):
+    """Returns a problem to show, or None."""
+    phrase = " ".join(phrase.split())
+    if not phrase:
+        return "Please write what they say."
+    if about_medicine(phrase):
+        return "Words about medicine always get the careful answer, so they can't be taught."
+    query("INSERT OR REPLACE INTO words VALUES(?,?,?)", (phrase, moment, told_by))
+
+def forget_words(phrase):
+    query("DELETE FROM words WHERE phrase=?", (phrase,))
+
+def taught(text):
+    """What this sentence means in their own words: (moment, nearly the same words), or None."""
+    known = their_words()
+    if not known or about_medicine(text):
+        return None
+    exact = next((w for w in known if normalize(w["phrase"]) == normalize(text)), None)
+    if exact:
+        return exact["moment"], True
+    near = meaning.nearest(text, [w["phrase"] for w in known])
+    return (known[near[0]]["moment"], False) if near else None
+
+def moment_of(text):
+    """The hard moment in this sentence, from the rules or from words the family knows. Never when it may be a call for help."""
+    found = phrases.moment(text)
+    if found:
+        return found
+    known = taught(text)
+    if not known or known[0] == "help" or not known[1] and meaning.urgent(text):
+        return None
+    return known[0]
+
+def kind_reply(text, moment):
+    """Someone is told, and they hear so."""
+    ask_family(text)
+    notify_repeats(f"feeling-{moment or 'need'}", f"Patient said: {text}")
+    kind_words = NOT_ALONE if moment else "Okay"
+    message = f"I've sent {caretaker()} a message." if phone_reached() else f"I couldn't reach {caretaker()}'s phone."
+    warning = f" Please ask {caretaker()} before you take any medicine." if about_medicine(text) else ""
+    return f"{kind_words}. {message}{warning} If you want someone now, tap \"I need help\"."
+
+def would_ask(text, least=0):
+    """The moment worth one gentle question, or None. Not again the same day after a No, unless it may be a call for help."""
+    if about_medicine(text) or phrases.NOT_NOW.search(phrases.plain(text).replace("not know if i", "")):
+        return None
+    known = taught(text)
+    moment = "help" if known and known[0] == "help" else meaning.guess(text, least)
+    if moment and moment != "help":
+        said_no = [q for q, in query("SELECT said FROM wondered WHERE answer='no' AND at>=?", (now().date().isoformat(),))]
+        if normalize(text) in [normalize(q) for q in said_no]:
+            return None
+    return moment
+
+def wonder(text, least=0):
+    """(what to say, the question to show), or None when the model finds nothing hard in the sentence."""
+    moment = would_ask(text, least)
+    if not moment:
+        return None
+    query("INSERT INTO wondered(moment, said, at) VALUES(?,?,?)", (moment, text, now().isoformat()))
+    asked = query("SELECT MAX(id) FROM wondered")[0][0]
+    return WONDER[moment][0], {"wondered": asked, "moment": moment, "said": text}
+
+def explain(text):
+    """For the family: what would happen after this sentence, and why. Nothing is saved or sent."""
+    if calls_for_help(text):
+        return "A fixed rule sees a call for help, so the help window opens and you're told straight away."
+    if about_medicine(text):
+        return "It's about medicine, so it always gets the careful answer from the saved record."
+    moment = moment_of(text)
+    if moment:
+        why = "A fixed rule knows these words." if phrases.moment(text) else "It's close to words you've taught."
+        return f"{WONDER[moment][1]}. {why} They get a kind answer or their own message, and you're told."
+    chances, moment = meaning.chances(text), would_ask(text)
+    if not chances:
+        return "No fixed rule knows these words, and the model isn't running here."
+    if moment:
+        return f"It would ask: “{WONDER[moment][0]}” The model is {min(.99, 1 - chances['none']):.0%} sure this is a hard moment. Nothing happens unless they say yes" + (
+            f", or don't answer for {SILENCE} minutes." if moment == "help" else ".")
+    return f"Nothing hard in it: the model is {min(.99, chances['none']):.0%} sure of that. It gets an everyday answer."
+
+def wondered_yes(asked):
+    """They said yes. A feeling is remembered as their own words, so next time they are not asked. A call for help never is."""
+    query("UPDATE wondered SET answer='yes' WHERE id=?", (asked["wondered"],))
+    if asked["moment"] == "help":
+        return None
+    if not taught(asked["said"]):
+        teach(asked["said"], asked["moment"], "them")
+    return kind_reply(asked["said"], asked["moment"])
+
+def wondered_no(asked):
+    query("UPDATE wondered SET answer='no' WHERE id=?", (asked["wondered"],))
+    text = asked["said"]
+    if "?" in text or " ".join(normalize(text)).startswith(ASKING):
+        return earlier_reply(text) or ask_and_say(text)
+    return "Okay. You can say it another way. If you want someone, tap \"I need help\"."
+
+def check_silence():
+    """No answer can mean they are not able to answer, so the family is told."""
+    since = (now() - timedelta(minutes=SILENCE)).isoformat()
+    for asked, said in query("SELECT id, said FROM wondered WHERE moment='help' AND answer='' AND at<=? ORDER BY id", (since,)):
+        query("UPDATE wondered SET answer='silent' WHERE id=?", (asked,))
+        notify(f"Please check on them. They said: {said}. I asked if they need someone, and got no answer.")
 
 def own_report(moment):
     """Every time it was played: when, and whether they said it again within the hour (None while the hour is running)."""
@@ -829,18 +947,18 @@ def reply(text):
         track_repeat(greeting, text)
     if saved:
         return "{who} says: {answer}".format(who=family_name(), answer=saved["reply"]), None
-    answer = known or item_memory(text)
+    theirs = None if known else taught(text)
+    if not known and not theirs and (phrases.lost_thing(text) or phrases.put_thing(text)):
+        wondered = wonder(text, .9)  # "my legs have gone from under me" is not about where things are
+        if wondered:
+            return wondered
+    answer = known or (None if theirs else item_memory(text))
     if answer:
         return answer, None
-    moment, medicine = phrases.moment(text), about_medicine(text)
+    moment, medicine = moment_of(text), about_medicine(text)
     asks_about_medicine = medicine and ("?" in text or phrases.unsure(text) or re.search(r"\b(?:did|have|should|can) i\b", greeting))
     if (moment or phrases.needs_something(text)) and not asks_about_medicine:
-        ask_family(text)
-        notify_repeats(f"feeling-{moment or 'need'}", f"Patient said: {text}")
-        kind_words = NOT_ALONE if moment else "Okay"
-        message = f"I've sent {caretaker()} a message." if phone_reached() else f"I couldn't reach {caretaker()}'s phone."
-        warning = f" Please ask {caretaker()} before you take any medicine." if medicine else ""
-        return f"{kind_words}. {message}{warning} If you want someone now, tap \"I need help\".", None
+        return kind_reply(text, moment), None
     if phrases.ask_about_amount(text):
         return ask_and_say(text, " Don't take any more until you've asked."), None
     tasks, current = today_tasks(), now_minutes()
@@ -924,6 +1042,9 @@ def reply(text):
                     about = f"{t['name']} is planned for {nice(t['time'])}. Is it done?"
                 lines.append(f"{about} {idk()}{extra}")
         return "\n\n".join(lines), None
+    wondered = wonder(text)
+    if wondered:
+        return wondered
     if "?" in text or greeting.startswith(ASKING):  # speech has no question marks
         told_today = earlier_reply(text)
         if told_today:

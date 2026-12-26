@@ -21,10 +21,10 @@ h1{font-size:1.75rem!important;font-weight:700!important}.block-container h2{fon
 [class*="st-key-said_"]>div:first-child{flex:1 1 230px!important;width:auto!important;min-width:0}
 [class*="st-key-said_"]>div:not(:first-child){flex:none!important;width:auto!important}
 [class*="st-key-said_"] .row{margin:0}
-[class*="st-key-task_"]{align-items:center;flex-wrap:nowrap!important;gap:.6rem}
-[class*="st-key-task_"]>div:first-child{flex:1!important;width:auto!important;min-width:0}
-[class*="st-key-task_"]>div:last-child{flex:none!important}
-[class*="st-key-task_"] .row{margin:0}
+:is([class*="st-key-task_"],[class*="st-key-word_"]){align-items:center;flex-wrap:nowrap!important;gap:.6rem}
+:is([class*="st-key-task_"],[class*="st-key-word_"])>div:first-child{flex:1!important;width:auto!important;min-width:0}
+:is([class*="st-key-task_"],[class*="st-key-word_"])>div:last-child{flex:none!important}
+:is([class*="st-key-task_"],[class*="st-key-word_"]) .row{margin:0}
 [class*="st-key-question_"]{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:.4rem 1rem 1rem;gap:.7rem;border-left:0}
 [class*="st-key-question_"] .row{box-shadow:none;padding-left:0;padding-right:0}
 [class*="st-key-question_"][class*="_help"]{border:3px solid var(--attention)}
@@ -53,3 +53,4 @@ h1{font-size:1.75rem!important;font-weight:700!important}.block-container h2{fon
 .summary{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:1rem 1.1rem;font-size:1.05rem;line-height:1.55}
 .st-key-pattern_days button{min-height:44px;padding:.3rem 1rem;background:var(--card);border-color:var(--line)}.st-key-pattern_days button[aria-checked="true"],.st-key-pattern_days button[kind$="Active"]{background:var(--primary);color:#fff;border-color:var(--primary)}
 [data-testid="stVegaLiteChart"]{background:var(--card);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+[data-testid="InputInstructions"]{display:none}  /* it covered long words in the box */

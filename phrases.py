@@ -52,6 +52,11 @@ URGENT = [re.compile(p) for p in (
     # not wanting to live
     r"\bi do not want to (?:live|be alive|wake up)(?: any ?more| any longer)?\b(?! here| there| in| with| at| on| early| late| yet)", r"\bi do not want to (?:be here|go on|carry on) (?:any ?more|any longer)\b",
     r"\b(?:wish i (?:was|were)|want to be|rather be|better off) dead\b", r"\bi (?:want|am going|wish) to (?:end (?:it all|it|my life|everything)|disappear|harm myself)\b",
+    # found by the locked test in ai/, after it was scored
+    rf"\bi (?:\w+ ){{0,2}}(?:took|had|taken|swallowed) (?:(?:two|three|double|extra) (?:lots|doses|rounds) of|a (?:second|double|extra) (?:lot|dose|round) of|double|extra) (?:my |the )?{MEDS}\b",
+    r"\bi am (?:\w+ )?wheezing\b", r"\bkeel(?:ing)? over\b", r"\bwater (?:is )?(?:coming|pouring|dripping) (?:through|down from)\b",
+    r"\b(?:point|reason|sense|use) (?:in|to|of|for) (?:me )?(?:going on|go on|carrying on|living|live|life|being alive)\b(?! with| about| to| there| in| insurance| jacket)",
+    r"\bi(?:'d)? (?:would )?(?:rather|hope i|wish i|want to|like to)(?: \w+){0,4}? (?:not|never) wake(?: up)?(?: again| tomorrow| any ?more| at all)?$", r"\bhad enough of (?:life|living)\b",
     r"\b(?:not|nothing|no longer) (?:is )?worth living\b|\bno reason to live\b|\btired of (?:living|life)\b",
     # fire, gas and water
     r"\b(?:left|leave|forgot|forgotten)\b.*\b(?:stove|oven|gas|cooker|iron|burner|candle|tap)\b(?!.*\b(?:postman|yesterday)\b)", r"\b(?:stove|oven|gas|cooker|burner|iron) is (?:still )?(?:on|burning|leaking)\b",

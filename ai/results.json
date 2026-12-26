@@ -1,0 +1,197 @@
+{
+ "locked_1": {
+  "rules alone": {
+   "hard": 95,
+   "right": 16,
+   "noticed": 19,
+   "by_moment": {
+    "help": {
+     "sentences": 20,
+     "right": 5,
+     "noticed": 5
+    },
+    "home": {
+     "sentences": 15,
+     "right": 1,
+     "noticed": 1
+    },
+    "worried": {
+     "sentences": 15,
+     "right": 3,
+     "noticed": 4
+    },
+    "alone": {
+     "sentences": 15,
+     "right": 2,
+     "noticed": 2
+    },
+    "sad": {
+     "sentences": 15,
+     "right": 5,
+     "noticed": 7
+    },
+    "confused": {
+     "sentences": 15,
+     "right": 0,
+     "noticed": 0
+    },
+    "none": {
+     "sentences": 40,
+     "right": 38,
+     "noticed": 2
+    }
+   }
+  },
+  "with the model": {
+   "hard": 95,
+   "right": 77,
+   "noticed": 87,
+   "by_moment": {
+    "help": {
+     "sentences": 20,
+     "right": 19,
+     "noticed": 20
+    },
+    "home": {
+     "sentences": 15,
+     "right": 14,
+     "noticed": 15
+    },
+    "worried": {
+     "sentences": 15,
+     "right": 11,
+     "noticed": 13
+    },
+    "alone": {
+     "sentences": 15,
+     "right": 11,
+     "noticed": 12
+    },
+    "sad": {
+     "sentences": 15,
+     "right": 10,
+     "noticed": 14
+    },
+    "confused": {
+     "sentences": 15,
+     "right": 12,
+     "noticed": 13
+    },
+    "none": {
+     "sentences": 40,
+     "right": 34,
+     "noticed": 6
+    }
+   }
+  }
+ },
+ "locked_2": {
+  "rules alone": {
+   "hard": 85,
+   "right": 18,
+   "noticed": 19,
+   "by_moment": {
+    "help": {
+     "sentences": 25,
+     "right": 8,
+     "noticed": 9
+    },
+    "home": {
+     "sentences": 12,
+     "right": 0,
+     "noticed": 0
+    },
+    "worried": {
+     "sentences": 12,
+     "right": 4,
+     "noticed": 4
+    },
+    "alone": {
+     "sentences": 12,
+     "right": 2,
+     "noticed": 2
+    },
+    "sad": {
+     "sentences": 12,
+     "right": 4,
+     "noticed": 4
+    },
+    "confused": {
+     "sentences": 12,
+     "right": 0,
+     "noticed": 0
+    },
+    "none": {
+     "sentences": 40,
+     "right": 39,
+     "noticed": 1
+    }
+   }
+  },
+  "with the model": {
+   "hard": 85,
+   "right": 66,
+   "noticed": 73,
+   "by_moment": {
+    "help": {
+     "sentences": 25,
+     "right": 21,
+     "noticed": 23
+    },
+    "home": {
+     "sentences": 12,
+     "right": 9,
+     "noticed": 9
+    },
+    "worried": {
+     "sentences": 12,
+     "right": 11,
+     "noticed": 12
+    },
+    "alone": {
+     "sentences": 12,
+     "right": 9,
+     "noticed": 9
+    },
+    "sad": {
+     "sentences": 12,
+     "right": 9,
+     "noticed": 11
+    },
+    "confused": {
+     "sentences": 12,
+     "right": 7,
+     "noticed": 9
+    },
+    "none": {
+     "sentences": 40,
+     "right": 33,
+     "noticed": 7
+    }
+   }
+  }
+ },
+ "test_talk": {
+  "sentences": 2944,
+  "rules_react": 12,
+  "model_would_ask": 101,
+  "of_these_about_help": 39
+ },
+ "test_calm": {
+  "sentences": 1174,
+  "rules_react": 9,
+  "model_would_ask": 89,
+  "of_these_about_help": 48
+ },
+ "test_people": {
+  "sentences": 296,
+  "rules_react": 82,
+  "rules_or_model": 163
+ },
+ "taught": {
+  "phrases": 10,
+  "other_ways": 40,
+  "recognised": 40,
+  "mistaken_per_1000_ordinary": 0.41
+ }
+}
