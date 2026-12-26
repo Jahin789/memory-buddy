@@ -76,6 +76,8 @@ It missed 3 of 20 calls for help, so the **I need help** button never leaves the
 
 **During ForgeHacks:** everything else, including the trained model, *Message for me*, the family's own words, private family links, replies and voice recordings, *Help me get home*, Patterns, name practice, the new design, and joining Memory Lens and Memory Buddy into one app.
 
+**How we wrote the code:** we built this with an AI coding assistant (Claude Code). The team decided what to build, made the safety choices and tested the app. Who did what is logged in [TASKS.md](TASKS.md).
+
 ## Screenshots
 ![Patient's View](Screenshots/patientview1.png)
 ![Message for me](Screenshots/patientview2.png)
