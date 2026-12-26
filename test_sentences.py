@@ -49,17 +49,19 @@ CASES = [
     ("assalamualaikum", "Walaikum", False),
 ]
 
-bad = 0
+bad = ran = 0
 for said, must_contain, want_alert in CASES:
     alerts.clear()
     answer, confirm = core.reply(said)
     text = answer + (f" [asks to confirm: {confirm['name']}]" if confirm else "")
     ok = must_contain.lower() in text.lower() and bool(alerts) == want_alert
+    ran += 1
     bad += not ok
     print(("PASS " if ok else "FAIL ") + f"{said!r} -> {text!r} (alerts sent: {len(alerts)})")
 
 def check(name, ok):
-    global bad
+    global bad, ran
+    ran += 1
     bad += not ok
     print(("PASS " if ok else "FAIL ") + name)
 
@@ -85,7 +87,7 @@ core.requests.post = failing
 check("notify says False when sending fails", real_notify("Lunch") is False)
 class Sent:
     def raise_for_status(self): pass
-core.requests.post = lambda url, data, timeout: posted.append(data.decode()) or Sent()
+core.requests.post = lambda url, data, timeout, headers: posted.append(data.decode()) or Sent()
 check("notify says True when it was sent", real_notify("Dinner") is True)
 check("calls for help are sent before older alerts", "HELP" in posted[0] and len(posted) == 3)
 core.requests.post = real_post
@@ -172,6 +174,47 @@ core.save_setting("name", "")
 check("an empty name goes back to the usual words", core.CARETAKER == "your daughter")
 check("alert names cannot be guessed", core.new_topic() != core.new_topic() and len(core.new_topic()) > 25)
 
-total = len(CASES) + 34
+# Flexible wording for saved answers, without mixing people up.
+core.query("DELETE FROM answers")
+core.save_answer("When are you coming home?", "At six.")
+check("other words for the same question", all("At six" in core.reply(q)[0] for q in
+      ["when will you be back home", "what time are you getting home?", "when will you be back?", "when are you coming"]))
+check("never for another person or meaning", not any("At six" in core.reply(q)[0] for q in
+      ["when is Karim coming home?", "when is she coming home", "when am I going home", "why are you coming home?"]))
+check("saying you will do it is not doing it", "not marked" in core.reply("I will take my morning medicine")[0])
+
+# "I need help" waits for an answer too.
+core.query("UPDATE questions SET closed=1")
+core.reply("when is Nadia leaving?"); core.ask_help(); core.ask_help()
+check("a call for help is first in line, once", [q["task_id"] for q in core.open_questions()] == [core.HELP, None])
+later, first = core.open_questions()[1], core.open_questions()[0]
+core.send_reply(first, "I'm on my way."); core.send_reply(later, "At nine.")
+check("who is coming is shown before other replies", core.new_reply()["reply"] == "I'm on my way.")
+
+# Wrong PINs.
+check("the right PIN opens", core.try_pin("4826") == 0)
+check("five wrong tries mean waiting, even with the right PIN", [core.try_pin("0000") for _ in range(5)] == [-1] * 4 + [5]
+      and core.try_pin("4826") > 0)
+core.now = lambda: datetime(2026, 12, 26, 14, 6, tzinfo=core.TZ)
+check("after the wait it opens again", core.try_pin("4826") == 0)
+
+# Private spaces.
+os.environ["CARETAKER_PIN"], os.environ["CARETAKER_NAME"] = "server", "Demo"
+one, two = core.new_family(), core.new_family()
+with core.only(one):
+    core.add_task("Tea", "meal", "10:00"); core.choose_pin("1111"); core.save_setting("name", "Rina")
+    core.save_reminder(core.today_tasks()[0]["id"], b"sound"); core.save_answer("Where are you?", "At work.", b"voice")
+    copy = core.backup()
+with core.only(two):
+    check("one family never sees another", not core.today_tasks() and core.CARETAKER == "your daughter" and not core.setting("pin"))
+    check("the server's PIN does not open a private space", not core.pin_ok("server"))
+    check("a copy brings everything back, except the PIN", core.restore(copy) and core.today_tasks()[0]["name"] == "Tea"
+          and core.CARETAKER == "Rina" and core.reminder_voice(1) == b"sound" and core.voice_of(1) == b"voice" and not core.setting("pin"))
+    broken = [b"", b"{}", b"[]", b"null", copy.replace(b"meal", b"evil"), copy.replace(b"10:00", b"25:99"), copy[:-9]]
+    check("a broken copy changes nothing", not any(core.restore(b) for b in broken) and len(core.today_tasks()) == 1)
+check("made-up links open nothing", not core.known("0" * 16) and not core.known("../buddy") and set(core.families()) == {"", one, two})
+del os.environ["CARETAKER_PIN"], os.environ["CARETAKER_NAME"]
+
+total = ran
 print(f"\n{total - bad} of {total} passed")
 sys.exit(1 if bad else 0)

@@ -8,13 +8,15 @@ _lock, _started = threading.Lock(), False
 
 def run():
     while True:
-        try:
-            core.check_missed()
-            core.flush()
-            core.daily_summary()
-        except Exception as e:
-            # One bad minute (for example the database is busy) must not stop the watcher.
-            print("Watcher error, trying again in a minute:", e)
+        for code in core.families():
+            try:
+                with core.only(code):
+                    core.check_missed()
+                    core.flush()
+                    core.daily_summary()
+            except Exception as e:
+                # One bad minute (for example the database is busy) must not stop the watcher or other families.
+                print("Watcher error, trying again in a minute:", e)
         time.sleep(60)
 
 def start():
