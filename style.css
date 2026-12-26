@@ -210,3 +210,11 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 @media(max-width:400px){.st-key-topbar .brand{font-size:min(.9rem,5vw)}.st-key-topbar button{padding-left:.6rem;padding-right:.6rem}.st-key-topbar button p{font-size:1rem}.st-key-now .stButton button p{font-size:min(1.1rem,6vw)}}
 /* Streamlit's extra line height pushed button text about 3px too low */
 :is(.stButton,.stFormSubmitButton,.stDownloadButton) button [data-testid="stMarkdownContainer"]{display:flex;justify-content:center;line-height:1!important}
+
+/* Help me get home: a card a stranger can read at arm's length */
+.st-key-gethome{margin-top:1.2rem}.st-key-gethome button{min-height:64px;border-radius:32px;border-width:2px}.st-key-gethome button p{font-size:1.15rem;font-weight:700}
+.homecard{background:var(--card);border:2px solid var(--line);border-radius:24px;padding:1rem 1.1rem;margin-bottom:.8rem}
+.homecard .tag{font-size:.95rem;margin-bottom:.4rem}.homecard small{display:block;font-size:1rem;margin-top:.6rem}
+.homecard b{display:block;font-size:1.45rem;line-height:1.3;overflow-wrap:anywhere}.homecard .num{display:block;font-size:1.3rem;letter-spacing:.03em}
+.share{display:block;width:100%;min-height:64px;margin-top:.8rem;border-radius:24px;border:2px solid var(--primary);background:var(--card);color:var(--primary);font:inherit;font-size:1.15rem;font-weight:700;cursor:pointer}
+.share:disabled{opacity:.6}.sharenote{text-align:center;margin:.5rem 0 0;font-size:1rem}
