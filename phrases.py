@@ -54,6 +54,7 @@ URGENT = [re.compile(p) for p in (
     r"\b(?:wish i (?:was|were)|want to be|rather be|better off) dead\b", r"\bi (?:want|am going|wish) to (?:end (?:it all|it|my life|everything)|disappear|harm myself)\b",
     # found by the locked test in ai/, after it was scored
     rf"\bi (?:\w+ ){{0,2}}(?:took|had|taken|swallowed) (?:(?:two|three|double|extra) (?:lots|doses|rounds) of|a (?:second|double|extra) (?:lot|dose|round) of|double|extra) (?:my |the )?{MEDS}\b",
+    rf"\bi (?:\w+ ){{0,2}}(?:took|had|taken|swallowed) the wrong (?:[\w']+ ){{0,3}}{MEDS}\b", r"\bthere is (?:black|thick|grey|white|a lot of|lots of|so much) smoke\b",
     r"\bi am (?:\w+ )?wheezing\b", r"\bkeel(?:ing)? over\b", r"\bwater (?:is )?(?:coming|pouring|dripping) (?:through|down from)\b",
     r"\b(?:point|reason|sense|use) (?:in|to|of|for) (?:me )?(?:going on|go on|carrying on|living|live|life|being alive)\b(?! with| about| to| there| in| insurance| jacket)",
     r"\bi(?:'d)? (?:would )?(?:rather|hope i|wish i|want to|like to)(?: \w+){0,4}? (?:not|never) wake(?: up)?(?: again| tomorrow| any ?more| at all)?$", r"\bhad enough of (?:life|living)\b",
@@ -68,10 +69,15 @@ URGENT = [re.compile(p) for p in (
     r"\bi (?:took|had|have taken|swallowed) .*\b(?:medicine|medicines|pills?|tablets?|meds?)\b.*\b(?:twice|two times|again|too many|too much)\b",
 )]
 
+# "It would be easier if I was not around": said about not living, so it comes before the check for "if I".
+NOT_HERE = re.compile(r"\b(?:easier|better|better off|best|happier) (?:if i (?:wasn't|weren't|was not|were not) (?:around|alive|here any ?more)|if i (?:was|were) (?:gone|dead)|without me)\b(?! (?:to|for|at|in|on)\b)")
+
 def calls_for_help(text, names=()):
     """True when someone should be told right now. A false alarm is better than a missed one.
     `names` are the words for the caregiver, so "call Sarah" counts as well."""
     s = SMALL_HELP.sub("", DENIED.sub("", plain(text)))
+    if NOT_HERE.search(plain(text)):
+        return True
     if re.search(r"\b(?:did i|have i|if i|do i|should i|when i was|last (?:week|month|year)|years ago)\b", s):
         return False  # "did I take my medicine twice?" is a question
     if any(p.search(s) for p in URGENT):

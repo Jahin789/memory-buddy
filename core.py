@@ -1,4 +1,5 @@
-import base64, hashlib, json, os, re, secrets, sqlite3, threading
+import base64, hashlib, json, os, re, secrets, sqlite3, threading, time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -785,15 +786,21 @@ def clean(p, tasks):
             pass
     return {"intent": p["intent"], "ids": ids}
 
+PATIENCE, REST = 6, 300  # seconds a person may wait for Gemini, and how long it is left alone after it was too slow
+_gemini = ThreadPoolExecutor(4, "gemini")
+_rest_until = 0
+
 def understand(text, tasks):
-    if os.getenv("GEMINI_API_KEY") and os.getenv("GEMINI_MODEL"):
+    global _rest_until
+    if os.getenv("GEMINI_API_KEY") and os.getenv("GEMINI_MODEL") and time.monotonic() >= _rest_until:
         try:
-            p = clean(llm_parse(text, tasks), tasks)
+            p = clean(_gemini.submit(llm_parse, text, tasks).result(PATIENCE), tasks)
             if p:
                 return p
             print("LLM answer had the wrong shape, using keywords")
         except Exception as e:
-            print("LLM failed, using keywords:", e)
+            _rest_until = time.monotonic() + REST
+            print("Gemini failed or was too slow, using keywords for a while:", type(e).__name__, e)
     return keyword_parse(text, tasks)
 SMALL_TALK = {
     "hi": "Hello! It's nice to hear from you.",
@@ -949,7 +956,7 @@ def reply(text):
         return "{who} says: {answer}".format(who=family_name(), answer=saved["reply"]), None
     theirs = None if known else taught(text)
     if not known and not theirs and (phrases.lost_thing(text) or phrases.put_thing(text)):
-        wondered = wonder(text, .9)  # "my legs have gone from under me" is not about where things are
+        wondered = wonder(text, .75)  # "my legs have gone from under me" is not about where things are
         if wondered:
             return wondered
     answer = known or (None if theirs else item_memory(text))
@@ -966,6 +973,10 @@ def reply(text):
         due = [t for t in tasks if not t["done_at"] and 0 <= current - minutes(t["time"]) <= 180]
         if due:
             return "Let me check before I save it.", closest(due, current)
+    if keyword_parse(text, tasks)["intent"] == "other":
+        wondered = wonder(text)  # our own model answers at once, so a hard moment never waits for Gemini
+        if wondered:
+            return wondered
     p = understand(text, tasks)
     if about_medicine(text) and p["intent"] in ("other", "next"):  # the AI did not see it: medicine always gets the careful answer
         p = keyword_parse(text, tasks)

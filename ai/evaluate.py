@@ -1,7 +1,7 @@
 """How often is it right, and what does it get wrong? Runs the app's own code on sentences it was never trained on.
 
-    python ai/evaluate.py               # about a minute; the two locked sets need no download
-    python ai/evaluate.py --locked-1    # only the first locked set, with every sentence it got wrong
+    python ai/evaluate.py               # about a minute; the locked sets need no download
+    python ai/evaluate.py --mistakes    # only the first two locked sets, with every sentence it got wrong
 
 The rules alone are the app as it was before the model. Results are written to ai/results.json."""
 import json, os, sys, tempfile
@@ -54,9 +54,9 @@ def locked(name, show):
     return table
 
 def main():
-    only = "--locked-1" in sys.argv
+    only = "--mistakes" in sys.argv
     results = {}
-    for name in ("locked_1",) if only else ("locked_1", "locked_2"):
+    for name in ("locked_1", "locked_2") if only else ("locked_1", "locked_2", "locked_3"):
         results[name] = locked(name, only)
         for way, t in results[name].items():
             none, help_ = t["by_moment"]["none"], t["by_moment"]["help"]
@@ -67,11 +67,9 @@ def main():
     import numpy as np, train
     public, head = train.split(), meaning.parts()["head"]
     def asks(sentences):
-        z = train.vectors(sentences) @ np.array(head["weights"]).T + np.array(head["bias"])
-        p, names = train.soft(z), head["names"]
-        hot = 1 - p[:, names.index("none")] >= head["ask"]
+        guesses = [model(s) for s in sentences]
         rules = np.array([bool(phrases.calls_for_help(s) or phrases.moment(s)) for s in sentences])
-        return hot, rules, hot & (p[:, names.index("help")] >= head["help"])
+        return np.array([g is not None for g in guesses]), rules, np.array([g == "help" for g in guesses])
     for name in ("test_talk", "test_calm"):
         hot, rules, helps = asks(public[name])
         results[name] = {"sentences": len(hot), "rules_react": int(rules.sum()), "model_would_ask": int((hot & ~rules).sum()), "of_these_about_help": int((helps & ~rules).sum())}

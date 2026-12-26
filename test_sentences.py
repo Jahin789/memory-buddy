@@ -446,9 +446,23 @@ with core.only(core.new_family()):
 
 for said, want in [("I had two lots of tablets this morning", True), ("I took a second dose of my medicine", True), ("I'm wheezing something terrible", True),
                    ("I feel like I'm about to keel over", True), ("there's water coming through the roof", True), ("I'd rather not wake up tomorrow", True),
-                   ("I don't see the point in going on", True), ("I took two pills", False), ("I took both tablets", False), ("the water is coming down the river", False),
+                   ("I don't see the point in going on", True), ("I've taken the wrong lady's tablets", True), ("the bacon's burning and there's black smoke", True), ("it'd be easier if I wasn't around", True),
+                   ("everyone would be better off without me", True), ("it would be easier if I was not in the kitchen", False), ("I took the wrong bus", False), ("I took two pills", False), ("I took both tablets", False), ("the water is coming down the river", False),
                    ("I'd rather not wake up early tomorrow", False), ("what's the point of life insurance", False)]:
     check(f"call for help {want}: {said}", core.calls_for_help(said) == want)
+
+# A slow Gemini: the person waits a few seconds once, then not at all for a while.
+import time
+os.environ.update(GEMINI_API_KEY="x", GEMINI_MODEL="x")
+real_parse, core.llm_parse, core.PATIENCE = core.llm_parse, lambda text, tasks: time.sleep(1.5), .2
+start = time.monotonic()
+answers = [core.reply("the garden is lovely")[0] for _ in range(3)]
+check("a slow Gemini does not keep them waiting", time.monotonic() - start < 1 and "not sure I understood" in answers[0])
+if meaning.parts():
+    core._rest_until, start = 0, time.monotonic()
+    check("a hard moment never waits for Gemini", core.reply("nobody ever rings me")[1]["moment"] == "alone" and time.monotonic() - start < .15)
+core.llm_parse, core.PATIENCE, core._rest_until = real_parse, 6, 0
+os.environ.pop("GEMINI_API_KEY"), os.environ.pop("GEMINI_MODEL")
 
 # ---------- the meaning model (meaning.py): what it may never do, whatever it says ----------
 real_guess = meaning.guess

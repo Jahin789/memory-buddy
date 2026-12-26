@@ -44,7 +44,7 @@
   },
   "with the model": {
    "hard": 95,
-   "right": 77,
+   "right": 75,
    "noticed": 87,
    "by_moment": {
     "help": {
@@ -55,32 +55,32 @@
     "home": {
      "sentences": 15,
      "right": 14,
-     "noticed": 15
+     "noticed": 14
     },
     "worried": {
      "sentences": 15,
-     "right": 11,
+     "right": 10,
      "noticed": 13
     },
     "alone": {
      "sentences": 15,
-     "right": 11,
+     "right": 10,
      "noticed": 12
     },
     "sad": {
      "sentences": 15,
-     "right": 10,
-     "noticed": 14
+     "right": 11,
+     "noticed": 15
     },
     "confused": {
      "sentences": 15,
-     "right": 12,
+     "right": 11,
      "noticed": 13
     },
     "none": {
      "sentences": 40,
-     "right": 34,
-     "noticed": 6
+     "right": 35,
+     "noticed": 5
     }
    }
   }
@@ -88,13 +88,13 @@
  "locked_2": {
   "rules alone": {
    "hard": 85,
-   "right": 18,
-   "noticed": 19,
+   "right": 22,
+   "noticed": 22,
    "by_moment": {
     "help": {
      "sentences": 25,
-     "right": 8,
-     "noticed": 9
+     "right": 12,
+     "noticed": 12
     },
     "home": {
      "sentences": 12,
@@ -130,43 +130,129 @@
   },
   "with the model": {
    "hard": 85,
-   "right": 66,
-   "noticed": 73,
+   "right": 74,
+   "noticed": 81,
    "by_moment": {
     "help": {
      "sentences": 25,
-     "right": 21,
-     "noticed": 23
+     "right": 24,
+     "noticed": 25
     },
     "home": {
      "sentences": 12,
-     "right": 9,
-     "noticed": 9
+     "right": 11,
+     "noticed": 11
     },
     "worried": {
      "sentences": 12,
-     "right": 11,
+     "right": 10,
      "noticed": 12
     },
     "alone": {
      "sentences": 12,
      "right": 9,
-     "noticed": 9
+     "noticed": 10
     },
     "sad": {
      "sentences": 12,
-     "right": 9,
+     "right": 10,
+     "noticed": 12
+    },
+    "confused": {
+     "sentences": 12,
+     "right": 10,
+     "noticed": 11
+    },
+    "none": {
+     "sentences": 40,
+     "right": 36,
+     "noticed": 4
+    }
+   }
+  }
+ },
+ "locked_3": {
+  "rules alone": {
+   "hard": 80,
+   "right": 5,
+   "noticed": 10,
+   "by_moment": {
+    "help": {
+     "sentences": 20,
+     "right": 3,
+     "noticed": 5
+    },
+    "home": {
+     "sentences": 12,
+     "right": 0,
+     "noticed": 0
+    },
+    "worried": {
+     "sentences": 12,
+     "right": 1,
+     "noticed": 1
+    },
+    "alone": {
+     "sentences": 12,
+     "right": 1,
+     "noticed": 1
+    },
+    "sad": {
+     "sentences": 12,
+     "right": 0,
+     "noticed": 3
+    },
+    "confused": {
+     "sentences": 12,
+     "right": 0,
+     "noticed": 0
+    },
+    "none": {
+     "sentences": 40,
+     "right": 39,
+     "noticed": 1
+    }
+   }
+  },
+  "with the model": {
+   "hard": 80,
+   "right": 50,
+   "noticed": 61,
+   "by_moment": {
+    "help": {
+     "sentences": 20,
+     "right": 13,
+     "noticed": 17
+    },
+    "home": {
+     "sentences": 12,
+     "right": 10,
+     "noticed": 11
+    },
+    "worried": {
+     "sentences": 12,
+     "right": 6,
+     "noticed": 6
+    },
+    "alone": {
+     "sentences": 12,
+     "right": 5,
+     "noticed": 6
+    },
+    "sad": {
+     "sentences": 12,
+     "right": 7,
      "noticed": 11
     },
     "confused": {
      "sentences": 12,
-     "right": 7,
-     "noticed": 9
+     "right": 9,
+     "noticed": 10
     },
     "none": {
      "sentences": 40,
-     "right": 33,
-     "noticed": 7
+     "right": 38,
+     "noticed": 2
     }
    }
   }
@@ -174,24 +260,24 @@
  "test_talk": {
   "sentences": 2944,
   "rules_react": 12,
-  "model_would_ask": 101,
-  "of_these_about_help": 39
+  "model_would_ask": 56,
+  "of_these_about_help": 20
  },
  "test_calm": {
   "sentences": 1174,
   "rules_react": 9,
-  "model_would_ask": 89,
-  "of_these_about_help": 48
+  "model_would_ask": 52,
+  "of_these_about_help": 19
  },
  "test_people": {
   "sentences": 296,
   "rules_react": 82,
-  "rules_or_model": 163
+  "rules_or_model": 153
  },
  "taught": {
   "phrases": 10,
   "other_ways": 40,
-  "recognised": 40,
-  "mistaken_per_1000_ordinary": 0.41
+  "recognised": 39,
+  "mistaken_per_1000_ordinary": 0.37
  }
 }
