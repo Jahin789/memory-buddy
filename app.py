@@ -1,5 +1,5 @@
 import html, importlib, io, json, os, re
-from datetime import time as clock
+from datetime import datetime, time as clock
 from pathlib import Path
 import streamlit as st
 from streamlit.components.v1 import declare_component
@@ -711,6 +711,46 @@ def lock():
             st.error("That PIN isn't right." if wait < 0 else "Too many tries. Please wait {n} minutes.".format(n=wait))
     return False
 
+def patterns_tab():
+    """Weeks at a glance, counted from what Memory Buddy already records. Nothing has to be typed in."""
+    days = st.segmented_control("Show", [7, 30], default=7, format_func=lambda d: f"Last {d} days", key="pattern_days") or 7
+    rows = core.patterns(days)
+    if core.setting("example_weeks"):
+        show("<div class='flag'>Example weeks are included. They are made up, for trying the app.</div>")
+    if not any(r["planned"] or r["questions"] or r["feelings"] for r in rows):
+        show("<p class='soft'>Nothing to show yet. Patterns appear after a few days of use.</p>")
+        if st.button("Add example weeks", key="example_weeks", width="stretch"):
+            core.add_example_weeks()
+            st.rerun()
+        return
+    t = core.totals(rows)
+    show("<div class='stats'>"
+         f"<div>{ring('yes')}<b>{round(100 * t['done'] / t['planned']) if t['planned'] else 0}%</b>tasks done</div>"
+         f"<div>{ring('open')}<b>{t['medicine_not_recorded']}</b>medicine not recorded</div>"
+         f"<div>{ring('told')}<b>{t['questions']}</b>questions asked</div></div>")
+    st.subheader("Each day", anchor=False)
+    chart = {"Done": [r["done"] for r in rows], "Not recorded": [len(r["missing"]) for r in rows]}
+    st.bar_chart(chart | {"Day": [datetime.fromisoformat(r["day"]).strftime("%d %b") for r in rows]}, x="Day", y=["Done", "Not recorded"],
+                 color=["#2f6b4f", "#c9a227"], height=220, stack=True)
+    st.subheader("Worth a look", anchor=False)
+    notes = core.stand_out(rows)
+    show("".join(row("", n, "") for n in notes) if notes else "<p class='soft'>No day stands out.</p>")
+    if t["most_asked"]:
+        show("<p class='soft'>" + html.escape('Asked most often: "{q}" ({n} times). You can save an answer for it under Family.'
+                                               .format(q=t["most_asked"], n=t["most_asked_times"])) + "</p>")
+    st.subheader("For the doctor", anchor=False)
+    if st.button("Write a summary", key="doctor_summary", icon=":material/edit_note:", width="stretch"):
+        with st.spinner("Writing…"):
+            st.session_state.summary = core.ai_summary(rows) + (days,)
+    summary = st.session_state.get("summary")
+    if summary and summary[2] == days:
+        text, by_gemini, _ = summary
+        show(f"<div class='summary'>{html.escape(text)}</div>")
+        st.caption("Written by Gemini from the numbers above. Check it before you share it." if by_gemini
+                   else "Written from the numbers above.")
+        st.download_button("Download", text, file_name=f"memory-buddy-summary-{core.now():%Y-%m-%d}.txt",
+                           icon=":material/download:", width="stretch")
+
 def caregiver():
     with st.container(key="topbar", horizontal=True):
         show(f"<div class='brand'>{ring('two')}Memory Buddy</div>")
@@ -726,7 +766,9 @@ def caregiver():
 
     with st.container(key="care"):
         questions()  # always on top, whichever tab is open
-        now_tab, day_tab, voice_tab, settings_tab = st.tabs(["Today", "Schedule", "Family", "Settings"])
+        now_tab, week_tab, day_tab, voice_tab, settings_tab = st.tabs(["Today", "Patterns", "Schedule", "Family", "Settings"])
+        with week_tab:
+            patterns_tab()
         with day_tab:
             with st.expander("Add a task", icon=":material/add:"):
                 with st.form("add", clear_on_submit=True, border=False):
