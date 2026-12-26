@@ -50,13 +50,13 @@ if the host erases saved data. The host can erase saved data when it restarts th
 - **Everyday questions**: the day, the time, today's plan, what was done, who the caregiver is, the patient's name, where things are.
   Names and the home address come from "Your details and alerts". The address can only be saved in a private space.
 
-`python test_sentences.py` checks more than 250 sentences and situations. Add your own there.
+`python test_sentences.py` checks more than 400 sentences and situations. Add your own there.
 
-## A message from me, to me
+## Message for me
 While they are well, the patient answers one gentle question a day in their own voice, such as "What makes you feel at home?".
 When they later say "I want to go home" or "I am scared", they hear themselves. The family still gets the message.
 - Five moments: worried, wanting to go home, alone, sad, confused. `phrases.py` decides which one it is.
-- The question never shows while a task is due, and "Not today" puts it away until tomorrow. A recording is never written over.
+- The card is on My day, under what comes next. It never shows while a task is due, and "Not today" puts it away until tomorrow. A recording is never written over.
 - The caregiver page (Family) plays each message, turns it off or on, corrects the words, and shows whether they said it
   again within the hour. That is only a hint: they may also have stopped using the app.
 - Medicine is never kept or played here. This relies on speech recognition reading the words, so listen to each message once.

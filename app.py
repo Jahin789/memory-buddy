@@ -201,7 +201,7 @@ def now_card():
 
 HOW = "Tap the microphone and say it to yourself. You'll hear it when you need it. Your family can hear it too."
 
-@st.dialog("From you, to you")
+@st.dialog("Message for me")
 def record_own(moment):
     show(f"<div class='ownq'>{core.MOMENTS[moment][0]}</div>" + ("" if st.session_state.get(f"own_{moment}") else f"<p class='ownnote'>{HOW}</p>"))
     clip = st.audio_input("Tap the microphone, speak, then tap stop", label_visibility="collapsed", key=f"own_{moment}")
@@ -234,12 +234,13 @@ def shorter(words, most=140):
 def own_card():
     """One gentle question a day, and never while something else is being asked."""
     moment, tasks = core.own_question(), core.today_tasks()
-    if not moment or not tasks or st.session_state.get("pending") or any(state(t) == "due" for t in tasks):
+    if not moment or st.session_state.get("pending") or any(state(t) == "due" for t in tasks):
         return
     with st.container(key="ownask"):
-        show(f"<div class='own'>{ring('told')}<div><small>From you, to you</small><b>{core.MOMENTS[moment][0]}</b></div></div>")
+        show(f"<div class='own'><small>Message for me</small><b>{core.MOMENTS[moment][0]}</b>"
+             "<p>Say it once. You'll hear your own voice when you need it.</p></div>")
         answer, later = st.columns(2)
-        if answer.button("Answer", key="own_answer", width="stretch"):
+        if answer.button("Record", key="own_answer", type="primary" if tasks else "secondary", width="stretch"):
             st.session_state.answer = None
             record_own(moment)
         later.button("Not today", key="own_later", width="stretch", on_click=core.own_done_today)
@@ -256,7 +257,7 @@ def today_list():
                        f"<div><b>{html.escape(t['name'])}</b>"
                        f"<span class='soft'><i>{nice(t['time'])}</i><i>{label}</i></span></div></div>")
     st.header("Today", anchor=False)
-    show("".join(f"<div class='part'>{part}</div>{r}" for part, r in rows.items() if r)
+    show("".join(f"<div class='part'>{part}</div><div class='daylist'>{r}</div>" for part, r in rows.items() if r)
          or "<p class='soft'>Nothing is planned yet.</p>")
 
 @st.fragment(run_every="4s")
@@ -288,6 +289,7 @@ def patient():
         show(f"<div class='brand'>{ring('two')}Memory Buddy</div>")
         st.button("Caregiver", on_click=go, args=("caregiver",))
     hour = core.now().hour
+    show(f"<i class='sky {'sun' if 5 <= hour < 17 else 'moon'}'></i>")
     st.title(("Good morning" if hour < 12 else "Good afternoon" if hour < 17 else "Good evening"), anchor=False)
     today_line()
     if outdated():
@@ -317,7 +319,7 @@ def patient():
                 if st.session_state.get("mine") is not None:
                     words = st.session_state.mine
                     words = f"<i>“{html.escape(shorter(words))}”</i>" if words else ""
-                    show(f"<div class='answer told mine' role='status'>{ring('told')}{heard}<small>From you, to you</small>{words}<em>{safe}</em></div>")
+                    show(f"<div class='answer told mine' role='status'>{ring('told')}{heard}<small>Message for me</small>{words}<em>{safe}</em></div>")
                 else:
                     show(f"<div class='answer {kind}' role='status'>{ring(kind) if kind else ''}{heard}{safe}</div>")
                 if st.session_state.get("voice"):
@@ -616,7 +618,7 @@ def ask_daily():
 
 def own_section():
     """What the patient recorded for themselves: listen, turn off, and see whether it helps."""
-    st.header("Messages from them, to them", anchor=False)
+    st.header("Message for me, in their own voice", anchor=False)
     show(f"<p class='soft'>{OWN}</p>")
     st.toggle("Ask them one question a day", value=core.setting("own_voice") != "off", key="own_daily", on_change=ask_daily)
     kept = core.own_messages()
@@ -729,9 +731,15 @@ def patterns_tab():
          f"<div>{ring('open')}<b>{t['medicine_not_recorded']}</b>medicine not recorded</div>"
          f"<div>{ring('told')}<b>{t['questions']}</b>questions asked</div></div>")
     st.subheader("Each day", anchor=False)
-    chart = {"Done": [r["done"] for r in rows], "Not recorded": [len(r["missing"]) for r in rows]}
-    st.bar_chart(chart | {"Day": [datetime.fromisoformat(r["day"]).strftime("%d %b") for r in rows]}, x="Day", y=["Done", "Not recorded"],
-                 color=["#2f6b4f", "#c9a227"], height=220, stack=True)
+    bars = [{"Day": datetime.fromisoformat(r["day"]).strftime("%d %b"), "Tasks": n, "What": what}
+            for r in rows for what, n in (("Done", r["done"]), ("Not recorded", len(r["missing"])))]
+    st.vega_lite_chart(bars, {  # the same two colours as the signs on the rest of the page
+        "mark": {"type": "bar", "cornerRadius": 3}, "height": 220, "background": "transparent",
+        "padding": {"left": 12, "right": 16, "top": 16, "bottom": 12},
+        "encoding": {"x": {"field": "Day", "type": "nominal", "sort": None, "title": None, "axis": {"labelOverlap": True, "labelAngle": 0 if days == 7 else -90}},
+                     "y": {"field": "Tasks", "type": "quantitative", "title": None, "axis": {"tickMinStep": 1}},
+                     "color": {"field": "What", "type": "nominal", "title": None, "legend": {"orient": "bottom"},
+                               "scale": {"domain": ["Done", "Not recorded"], "range": ["#36551a", "#8c9bd0"]}}}}, width="stretch")
     st.subheader("Worth a look", anchor=False)
     notes = core.stand_out(rows)
     show("".join(row("", n, "") for n in notes) if notes else "<p class='soft'>No day stands out.</p>")
