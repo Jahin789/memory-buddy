@@ -37,3 +37,11 @@ same colours. Fonts are bundled, so nothing is loaded from the internet. One sha
 means written down, an open ring means not written down, and two linked rings mean the caregiver has been told.
 `design/DESIGN.md` explains the reasoning. The app keeps its full daily list, typing box and tabs, which that
 document proposed moving.
+
+## Authors
+
+- [coconacodes](https://github.com/coconacodes)
+- [Jahin Ibnat Khan](https://github.com/Jahin789)
+- [Rukayea Tahsin Lamia](https://github.com/rukayealamia24-spec)
+
+Built with help from Claude Code.
