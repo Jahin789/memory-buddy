@@ -1,17 +1,22 @@
 import os, io, re, html
 from datetime import time as clock
 from pathlib import Path
+from urllib.parse import urlsplit
 import streamlit as st
-import core
+import core, watcher
 from core import nice
 from gtts import gTTS
 import speech_recognition as sr
 
 st.set_page_config(page_title="Memory Buddy", page_icon="💚", initial_sidebar_state="collapsed")
 HERE = Path(__file__).parent
+watcher.start()  # missed-task alerts and the daily summary
 
 PHONE = re.sub(r"[^0-9+]", "", os.getenv("CARETAKER_PHONE", ""))
-LENS_URL = os.getenv("MEMORY_LENS_URL", "http://127.0.0.1:8000")
+LOCAL = {"localhost", "127.0.0.1"}
+# On this computer Memory Lens is at port 8000. Online, "My people" shows only once MEMORY_LENS_URL is set.
+LENS_URL = os.getenv("MEMORY_LENS_URL") or (
+    "http://127.0.0.1:8000" if urlsplit(st.context.url or "").hostname in LOCAL else "")
 LATE = 30  # minutes after its time when a task moves from "Now" to "Not recorded"
 page = st.session_state.setdefault("page", "patient")
 css = "".join((HERE / f).read_text(encoding="utf-8")
@@ -176,7 +181,9 @@ def patient():
 
     today_list()
     if LENS_URL.startswith(("http://", "https://")):
-        show(f"<a class='lens' href='{html.escape(LENS_URL, quote=True)}' target='_self'>{ring('two')}"
+        # Hosted apps can run inside a frame, which would block Memory Lens's camera, so it opens in its own tab.
+        target = "_self" if urlsplit(LENS_URL).hostname in LOCAL else "_blank"
+        show(f"<a class='lens' href='{html.escape(LENS_URL, quote=True)}' target='{target}' rel='noopener'>{ring('two')}"
              "<span><b>My people</b><span class='soft'>See the faces of your family</span></span></a>")
 
     with st.container(key="helpbar"):

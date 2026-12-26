@@ -1,4 +1,4 @@
-import json, os, re, sqlite3
+import json, os, re, sqlite3, threading
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 import requests
@@ -94,17 +94,26 @@ def notify_once(key, msg):
     if new:
         notify(msg)
 
+SENDING = threading.Lock()  # the app and its watcher share a process: never send the same alert twice
+
 def flush():
     """Send waiting alerts, calls for help first. Failed ones stay queued and are retried."""
     topic = os.getenv("NTFY_TOPIC")
     if not topic:
         return
-    for i, msg in query("SELECT id, msg FROM outbox WHERE sent=0 ORDER BY msg LIKE '%- HELP:%' DESC, id"):
-        try:
-            requests.post(f"https://ntfy.sh/{topic}", data=msg.encode(), timeout=5).raise_for_status()
-        except requests.RequestException:
-            return
-        query("UPDATE outbox SET sent=1 WHERE id=?", (i,))
+    while True:
+        # Locked for one alert at a time, so a call for help never waits behind a long queue.
+        with SENDING:
+            waiting = query("""SELECT id, msg FROM outbox WHERE sent=0
+                               ORDER BY msg LIKE '%- HELP:%' DESC, id LIMIT 1""")
+            if not waiting:
+                return
+            i, msg = waiting[0]
+            try:
+                requests.post(f"https://ntfy.sh/{topic}", data=msg.encode(), timeout=5).raise_for_status()
+            except requests.RequestException:
+                return
+            query("UPDATE outbox SET sent=1 WHERE id=?", (i,))
 
 def mark_done(task):
     con = db()

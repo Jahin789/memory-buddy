@@ -3,3 +3,4 @@ __pycache__/
 __MACOSX/
 venv/
 .env
+.streamlit/secrets.toml

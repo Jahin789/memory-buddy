@@ -9,12 +9,29 @@ A memory aid, not a medical device. Use made-up data.
     export CARETAKER_NAME="Sarah"          # optional, shown to the patient
     export CARETAKER_PHONE=+8801XXXXXXXXX  # optional, adds a Call button to "I need help"
     streamlit run app.py
-In a second terminal (same folder, activate venv, export NTFY_TOPIC): `python3 watcher.py`
+Missed-task alerts and the 9 PM summary run inside the app. If the app will be off but the computer on,
+`python3 watcher.py` can send them instead (same folder and NTFY_TOPIC).
 
 The caregiver page opens from the "Caregiver" button at the top right.
 "My people" opens Memory Lens at http://127.0.0.1:8000 (run it from `memory-lens`).
 If it is hosted elsewhere, set MEMORY_LENS_URL, and set the `memory-buddy-url` meta tag in
 `memory-lens/dist/index.html` for the link back. Colours and layout are in `style.css`.
+
+## Put it online (demo only, made-up data)
+1. Memory Lens: on vercel.com import this repository, set Root Directory to `memory-lens/dist`, framework "Other".
+2. Memory Buddy: on share.streamlit.io create an app from this repository, branch `main`, file `app.py`.
+   Under Advanced settings > Secrets, paste (at the top level, not under a [section]):
+
+       CARETAKER_PIN = "a-long-pin"
+       NTFY_TOPIC = "a-long-random-name"
+       CARETAKER_NAME = "Sarah"
+       MEMORY_LENS_URL = "https://your-memory-lens.vercel.app"
+
+3. For the "My day" link back, put Memory Buddy's address in the `memory-buddy-url` tag in
+   `memory-lens/dist/index.html`.
+
+Everyone with the link shares one schedule. The host can erase saved data when it restarts the app, and an app
+nobody visits goes to sleep, which stops alerts until someone opens it.
 
 ## Alerts
 Install the ntfy app on the caretaker's phone and subscribe to the same topic.
@@ -27,7 +44,7 @@ Set GEMINI_API_KEY and GEMINI_MODEL (a free-tier model ID from AI Studio).
 Without them, simple keyword matching is used.
 
 ## Limits
-Alerts need the computer running watcher.py and an internet connection.
+Alerts need the app (or watcher.py) running and an internet connection.
 "Done" means the patient said so, not that it was verified.
 
 ## Look
