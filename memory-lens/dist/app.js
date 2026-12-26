@@ -31,7 +31,8 @@ $('albumTab').onclick=()=>show('album');$('scanTab').onclick=()=>show('scan');$(
 // Inside Memory Buddy (app.py) this page is a Streamlit component. Memory Buddy's bar replaces the tabs and "My day".
 if(window.parent!==window){
   const tell=(type,more)=>window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:'+type,...more},'*');
-  tell('componentReady',{apiVersion:1});tell('setFrameHeight',{height:600}); // style.css in Memory Buddy sets the real height
+  // only once voice.js and practice.js are loaded too: the first message may already open a page that needs them
+  addEventListener('DOMContentLoaded',()=>{tell('componentReady',{apiVersion:1});tell('setFrameHeight',{height:600})}); // style.css in Memory Buddy sets the real height
   document.body.classList.add('inside','locked');
   let turn=null,current='album';
   const open=show;

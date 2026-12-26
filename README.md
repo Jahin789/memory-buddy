@@ -41,6 +41,17 @@ Do set these online. Without CARETAKER_PIN the first visitor can choose the PIN,
 if the host erases saved data. The host can erase saved data when it restarts the app
 (download a copy now and then), and an app nobody visits goes to sleep, which stops alerts until someone opens it.
 
+## What it understands
+`phrases.py` holds fixed rules that are checked before anything else, also before the optional AI:
+- **Calls for help**, such as "I fell down", "my chest hurts" or "call Sarah", do the same as the "I need help" button, and
+  the family sees the words. Rules cannot catch every sentence, so the button stays on every screen. It does not call
+  emergency services.
+- **Any doubt about medicine** is answered with "ask first", never "take it" or "done".
+- **Everyday questions**: the day, the time, today's plan, what was done, who the caregiver is, the patient's name, where things are.
+  Names and the home address come from "Your details and alerts". The address can only be saved in a private space.
+
+`python test_sentences.py` checks more than 200 sentences and situations. Add your own there.
+
 ## When it doesn't know
 The question appears on the caregiver page under "Waiting for your answer". The reply shows on the patient's screen
 within about 10 seconds, only on the same day, and goes away if the task is undone.

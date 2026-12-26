@@ -90,6 +90,10 @@ def say_again():
     st.session_state.say = st.session_state.answer
 
 def respond(text):
+    if core.calls_for_help(text):  # the same as pressing the button, which opens the help window
+        st.session_state.answer = st.session_state.pending = None
+        st.session_state.help_now = text
+        return
     answer, task = core.reply(text)
     saved = core.find_saved(text)
     set_answer(answer, task, saved["id"] if saved and saved["has_voice"] else None)
@@ -196,7 +200,7 @@ def today_list():
          or "<p class='soft'>Nothing is planned yet.</p>")
 
 @st.fragment(run_every="4s")
-def help_status(sent):
+def help_status(sent, said=""):
     """First whether the message went out, then, as soon as the caregiver taps an answer, who is coming."""
     new = core.new_reply()
     if new and new["task_id"] == core.HELP:
@@ -205,14 +209,15 @@ def help_status(sent):
         kind, key = "two" if sent else "open", "help_said"
         msg = ("I've sent a message to {who}. If it's urgent, please call someone now." if sent
                 else "I couldn't send a message to {who}. Please call someone now.").format(who=core.CARETAKER)
-    show(f"<div class='helpmsg {kind}' role='status'>{ring(kind)}{html.escape(msg)}</div>")
+    heard = f"<small>You said: {html.escape(said)}</small>" if said else ""
+    show(f"<div class='helpmsg {kind}' role='status'>{ring(kind)}{heard}{html.escape(msg)}</div>")
     if not st.session_state.get(key):
         st.session_state[key] = True
         speak(msg)
 
 @st.dialog("Getting help")
-def help_dialog(sent):
-    help_status(sent)
+def help_dialog(sent, said=""):
+    help_status(sent, said)
     if PHONE:
         show(f"<a class='call' href='tel:{PHONE}'>{html.escape('Call {who}'.format(who=core.CARETAKER))}</a>")
     if st.button("Close", width="stretch"):
@@ -288,12 +293,12 @@ def help_bar():
                 active = here == (name, view)
                 with st.container(key=f"place_{'day' if name == 'patient' else view}{'_here' if active else ''}"):
                     st.button(label, key=f"go_{name}_{view}", width="stretch", on_click=go, args=(name, view))
-        if st.button("I need help", key="help", type="primary", width="stretch"):
+        pressed, said = st.button("I need help", key="help", type="primary", width="stretch"), st.session_state.pop("help_now", "")
+        if pressed or said:
             with st.spinner("Sending a message…"):
-                core.ask_help()
-                sent = core.notify("HELP: the patient pressed the help button!")
+                sent = core.ask_help(said)
             st.session_state.help_said = False
-            help_dialog(sent)
+            help_dialog(sent, said)
 
 def lens_moved():
     """Memory Lens can move by itself, for example "View my people" after a photo. Keep the bar in step with it."""
@@ -335,7 +340,7 @@ def questions():
         i, urgent = q["id"], q["task_id"] == core.HELP
         with st.container(key=f"question_{i}{'_help' if urgent else ''}"):
             show(row(ring("two" if urgent else "open"), "They need help" if urgent else q["q"],
-                     ("Pressed at {at}" if urgent else "Asked at {at}").format(at=nice(q["asked"]))))
+                     f"{'Pressed' if q['q'] == 'I need help' else 'Said “' + q['q'] + '”' if urgent else 'Asked'} at {nice(q['asked'])}"))
             quick = ()  # (button, what the patient reads, whether it records the task)
             if urgent:
                 quick = (("I'm on my way", "I'm on my way.", False), ("I'm calling you", "I'm calling you now.", False))
@@ -369,9 +374,16 @@ def details():
             name = st.text_input("Your name, as they know you", value=core.setting("name"), placeholder="Sarah")
             phone = st.text_input("Your phone number, for the Call button", value=core.setting("phone"),
                                   placeholder="+8801XXXXXXXXX")
+            relation = st.text_input("What you are to them", value=core.setting("relation"), placeholder="daughter")
+            patient_name = st.text_input("Their name, for “Who am I?”", value=core.setting("patient"), placeholder="Rahima")
+            # on the shared page anyone could ask for the address, so it is only for a private space
+            home = st.text_input("Their home address, for “Where do I live?”", value=core.setting("home")) if st.session_state.family else ""
             if st.form_submit_button("Save details", width="stretch"):
                 core.save_setting("name", name)
                 core.save_setting("phone", phone)
+                core.save_setting("relation", relation)
+                core.save_setting("patient", patient_name)
+                core.save_setting("home", home)
                 st.session_state.show_details = True
                 st.rerun()
         topic = core.setting("topic")
