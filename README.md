@@ -4,17 +4,17 @@ A memory aid, not a medical device. Use made-up data.
 ## Run
     python3 -m venv venv && source venv/bin/activate
     pip install -r requirements.txt
-    export CARETAKER_PIN=choose-a-pin
-    export NTFY_TOPIC=choose-a-long-random-name
-    export CARETAKER_NAME="Sarah"          # optional, shown to the patient
-    export CARETAKER_PHONE=+8801XXXXXXXXX  # optional, adds a Call button to "I need help"
     streamlit run app.py
+Then tap "Set up the day". The caregiver chooses a PIN, adds tasks (or an example day), and turns on phone alerts.
+These can also be set outside the app, and then they win over the page: `CARETAKER_PIN`, `NTFY_TOPIC`,
+`CARETAKER_NAME`, `CARETAKER_PHONE` (adds a Call button to "I need help").
+
 Missed-task alerts and the 9 PM summary run inside the app. If the app will be off but the computer on,
 `python3 watcher.py` can send them instead (same folder and NTFY_TOPIC).
 
 The caregiver page opens from the "Caregiver" button at the top right.
-"My people" opens Memory Lens (`memory-lens/dist`) inside the app; nothing else needs to run. Family photos and
-voices stay in that browser. Colours and layout are in `style.css`.
+The bar at the bottom is the same on every patient screen. "My people", "Who is with me?" and "Practice names" open
+Memory Lens (`memory-lens/dist`) inside the app; nothing else needs to run. Its family photos and voices stay in that browser. Colours and layout are in `style.css`.
 
 ## Put it online (demo only, made-up data)
 On share.streamlit.io create an app from this repository, branch `main`, file `app.py`.
@@ -24,7 +24,8 @@ Under Advanced settings > Secrets, paste (at the top level, not under a [section
     NTFY_TOPIC = "a-long-random-name"
     CARETAKER_NAME = "Sarah"
 
-Everyone with the link shares one schedule. The host can erase saved data when it restarts the app, and an app
+Do set these online. Without CARETAKER_PIN the first visitor can choose the PIN, and a PIN chosen on the page is lost
+if the host erases saved data. Everyone with the link shares one schedule. The host can erase saved data when it restarts the app, and an app
 nobody visits goes to sleep, which stops alerts until someone opens it.
 
 ## When it doesn't know
@@ -34,9 +35,9 @@ within about 10 seconds, only on the same day, and goes away if the task is undo
 medicine questions are never answered this way. These recordings are stored in `buddy.db`, where the app runs.
 
 ## Alerts
-Install the ntfy app on the caretaker's phone and subscribe to the same topic.
+Install the ntfy app on the caretaker's phone and subscribe to the name shown under "Your details and alerts" (or your NTFY_TOPIC).
 "I need help" tells the patient a message was sent only when it really was.
-Without NTFY_TOPIC no alerts go out, and the caregiver page says so.
+Until alerts are turned on, no alerts go out, and the caregiver page says so.
 Anyone who knows the topic name can read it, so keep it secret.
 
 ## AI (optional)
@@ -53,8 +54,8 @@ where a mistaken "yes" can also be undone.
 `style.css` is the patient view and `caregiver.css` adds the caregiver page. `memory-lens/dist/style.css` uses the
 same colours. Fonts are bundled, so nothing is loaded from the internet. One shape carries every state: a full ring
 means written down (with a tick once the caregiver has checked it), an open ring means not written down, and two linked rings mean the caregiver has been told.
-`design/DESIGN.md` explains the reasoning. The app keeps its full daily list, typing box and tabs, which that
-document proposed moving.
+`design/DESIGN.md` explains the reasoning. The app keeps its full daily list and typing box, which that
+document proposed moving, and has a bar at the bottom that the document does not show.
 
 ## Authors
 

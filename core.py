@@ -1,4 +1,4 @@
-import json, os, re, sqlite3, threading
+import hashlib, json, os, re, secrets, sqlite3, threading
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 import requests
@@ -45,6 +45,7 @@ def normalize(text):
 def db():
     con = sqlite3.connect("buddy.db", timeout=10)
     con.executescript("""
+    CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
     CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, name TEXT, kind TEXT, time TEXT, active INTEGER DEFAULT 1);
     CREATE TABLE IF NOT EXISTS done(task_id INTEGER, day TEXT, at TEXT, PRIMARY KEY(task_id, day));
     CREATE TABLE IF NOT EXISTS checked(task_id INTEGER, day TEXT, PRIMARY KEY(task_id, day));
@@ -68,6 +69,48 @@ def query(sql, args=()):
         rows = con.execute(sql, args).fetchall()
     con.close()
     return rows
+
+# ---------- setup ----------
+# The caretaker can set these on their page. An environment variable, when there is one, always wins.
+ENV = {"name": "CARETAKER_NAME", "phone": "CARETAKER_PHONE", "topic": "NTFY_TOPIC", "pin": "CARETAKER_PIN"}
+
+def setting(key):
+    row = [] if os.getenv(ENV[key]) else query("SELECT value FROM settings WHERE key=?", (key,))
+    return os.getenv(ENV[key]) or (row[0][0] if row else "")
+
+def save_setting(key, value):
+    query("INSERT OR REPLACE INTO settings VALUES(?,?)", (key, value.strip()))
+    load_settings()
+
+def load_settings():
+    global CARETAKER, FAMILY, IDK
+    CARETAKER = setting("name") or "your daughter"
+    FAMILY = CARETAKER[0].upper() + CARETAKER[1:]
+    IDK = f"I don't know. Please ask {CARETAKER}."
+
+def new_topic():
+    """A private alert name nobody can guess."""
+    return f"memory-buddy-{secrets.token_hex(8)}"
+
+def hashed(pin, salt):
+    return salt + ":" + hashlib.pbkdf2_hmac("sha256", pin.encode(), salt.encode(), 200_000).hex()
+
+def choose_pin(pin):
+    """Only the first PIN can be chosen this way."""
+    query("INSERT OR IGNORE INTO settings VALUES('pin', ?)", (hashed(pin, secrets.token_hex(8)),))
+
+def pin_ok(typed):
+    pin = setting("pin")
+    if os.getenv(ENV["pin"]):
+        return secrets.compare_digest(typed.encode(), pin.encode())
+    return bool(pin) and secrets.compare_digest(hashed(typed, pin.split(":")[0]), pin)
+
+EXAMPLE_DAY = [("Breakfast", "meal", "08:00"), ("Morning medicine", "medicine", "08:30"), ("Lunch", "meal", "13:00"),
+               ("Asr Prayer", "prayer", "16:00"), ("Dinner", "meal", "20:00"), ("Night medicine", "medicine", "21:00")]
+
+def add_example_day():
+    for task in EXAMPLE_DAY:
+        add_task(*task)
 
 def today_tasks():
     day = now().date().isoformat()
@@ -110,7 +153,7 @@ SENDING = threading.Lock()  # the app and its watcher share a process: never sen
 
 def flush():
     """Send waiting alerts, calls for help first. Failed ones stay queued and are retried."""
-    topic = os.getenv("NTFY_TOPIC")
+    topic = setting("topic")
     if not topic:
         return
     while True:

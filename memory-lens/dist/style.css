@@ -112,3 +112,7 @@ main{padding:8px 16px 25px}.intro{padding:26px 22px}.intro-art{display:none}.int
 .section-head{flex-wrap:wrap}.section-head h2{font-size:32px}.camera-card,.result{padding:18px}.preview{aspect-ratio:auto;min-height:280px}
 .close{right:26px;top:26px}.care .form-card{padding:18px}.care .manage-row{gap:8px}.manage-row button{padding:8px 11px}.manage-row .info{flex-basis:80px}
 }
+/* inside Memory Buddy the bar at the bottom does the moving, so the faces come first */
+.inside .tabs{display:none}.inside main{padding-top:4px}
+.inside .intro{padding:16px 22px;margin-bottom:20px}.inside .intro h1{font-size:28px}.inside .intro :is(.eyebrow,p:last-child){display:none}.inside .intro-art{width:72px;height:72px}
+@media(max-width:560px){.inside header{padding:10px 16px;flex-wrap:nowrap}.inside .header-actions{width:auto}.inside header{gap:8px}.inside .brand{font-size:20px;white-space:nowrap;gap:6px}.inside .logo{width:30px;height:30px}.inside .header-actions .outline{padding:6px 10px;font-size:19px;min-height:48px;white-space:nowrap}.inside #album .section-head{flex-wrap:nowrap}.inside .tag{white-space:nowrap}.inside .practice-photo{aspect-ratio:1.4}}

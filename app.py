@@ -12,7 +12,8 @@ st.set_page_config(page_title="Memory Buddy", page_icon="💚", initial_sidebar_
 HERE = Path(__file__).parent
 watcher.start()  # missed-task alerts and the daily summary
 
-PHONE = re.sub(r"[^0-9+]", "", os.getenv("CARETAKER_PHONE", ""))
+core.load_settings()
+PHONE = re.sub(r"[^0-9+]", "", core.setting("phone"))
 memory_lens = declare_component("memory_lens", path=HERE / "memory-lens" / "dist")
 LATE = 30  # minutes after its time when a task moves from "Now" to "Not recorded"
 page = st.session_state.setdefault("page", "patient")
@@ -41,9 +42,10 @@ def answer_ring(text):
         return "yes" if all(line.startswith("Yes. ") for line in text.split("\n\n")) else "told"
     return ""
 
-def go(name):
-    st.session_state.page = name
-    st.session_state.unlocked = False  # leaving the caregiver page always locks it again
+def go(name, view="album"):
+    st.session_state.page, st.session_state.lens_view = name, view
+    st.session_state.lens_turn = st.session_state.get("lens_turn", 0) + 1  # tells Memory Lens to move, even if open
+    st.session_state.unlocked = st.session_state.show_details = False  # leaving the caregiver page always locks it again
 
 def speak(text):
     try:
@@ -125,32 +127,44 @@ def family_reply():
             bring_into_view("family")
 
 @st.fragment(run_every="60s")
+def today_line():
+    n = core.now()
+    show(f"<div class='date'>{n:%A}, {n.day} {n:%B} · {nice(f'{n:%H:%M}')}</div>")
+
+@st.fragment(run_every="60s")
 def now_card():
     n = core.now()
     tasks = core.today_tasks()
     due = [t for t in tasks if state(t) == "due"]
     upcoming = [t for t in tasks if state(t) == "later"]
-    show(f"<div class='date'>{n:%A}, {n.day} {n:%B} · {nice(f'{n:%H:%M}')}</div>")
     with st.container(key="now"):
         if due:
             t = due[0]
             warn = (f"<div class='warn'>Not sure if you took it? Please ask {html.escape(core.CARETAKER)} "
                     "before taking it again.</div>") if t["kind"] == "medicine" else ""
-            show(f"<div class='now'>{ring('now')}<small>It's time for</small>"
-                 f"<b>{html.escape(t['name'])}</b>{warn}</div>")
+            show(f"<div class='now slim'>{ring('now')}<div><small>It's time for</small>"
+                 f"<b>{html.escape(t['name'])}</b></div></div>")
             if not st.session_state.get("pending"):  # never ask two questions at once
                 show("<div class='ask'>Have you done it?</div>")
                 yes_or_unsure(t, f"now{t['id']}")
+            show(warn)
             key = f"spoken_{n.date()}_{t['id']}"
             if key not in st.session_state:
                 st.session_state[key] = True
                 speak(f"It's time for {t['name']}")
         elif upcoming:
             t = upcoming[0]
-            show(f"<div class='now'>{ring('later')}<small>Next, at {nice(t['time'])}</small>"
-                 f"<b>{html.escape(t['name'])}</b></div>")
+            show(f"<div class='now slim'>{ring('later')}<div><small>Next, at {nice(t['time'])}</small>"
+                 f"<b>{html.escape(t['name'])}</b></div></div>")
+        elif not tasks:
+            show(f"<div class='now slim'>{ring('later')}<div><b>Nothing is planned yet</b>"
+                 "<small>A caregiver can help.</small></div></div>")
+            if st.button("Set up the day", key="setup", type="primary", width="stretch"):
+                go("caregiver")
+                st.rerun()
         else:
-            show(f"<div class='now'>{ring('yes')}<small>For today</small><b>Nothing else is planned</b></div>")
+            show(f"<div class='now slim'>{ring('yes')}<div><small>For today</small>"
+                 "<b>Nothing else is planned</b></div></div>")
     if outdated():  # checked last, so a tap on the buttons above is never lost
         st.rerun()
 
@@ -190,14 +204,14 @@ def patient():
         st.button("Caregiver", on_click=go, args=("caregiver",))
     hour = core.now().hour
     st.title("Good morning" if hour < 12 else "Good afternoon" if hour < 17 else "Good evening", anchor=False)
+    today_line()
     if outdated():
         st.session_state.answer = None
-    family_reply()
-    now_card()
-
+    # Asking is always first and "now" always follows, so both are in the same place every day.
     with st.container(key="talk"):
-        show("<div class='talk'>Tell me or ask me<span>Tap, speak, then tap again to stop</span></div>")
-        clip = st.audio_input("Tap the microphone, speak, then tap stop", label_visibility="collapsed")
+        with st.container(key="askcard"):
+            clip = st.audio_input("Tap the microphone, speak, then tap stop", label_visibility="collapsed")
+            show("<div class='talk'>Ask me or tell me<span>Tap and speak</span></div>")
         box = st.container(key="answer")
         if clip and st.session_state.get("last_clip") != hash(clip.getvalue()):
             st.session_state.last_clip = hash(clip.getvalue())
@@ -210,12 +224,6 @@ def patient():
                 print("Voice error:", e)
                 set_answer("Sorry, I didn't catch that. Please try again.")
             st.rerun()  # redraw the reminder above, which may have the same question
-        with st.expander("Prefer to type?"):
-            with st.form("talk_form", clear_on_submit=True, border=False):
-                text = st.text_input("Type here")
-                if st.form_submit_button("Send", width="stretch") and text.strip():
-                    respond(text.strip())
-                    st.rerun()
         with box:
             if st.session_state.get("answer"):
                 kind = answer_ring(st.session_state.answer)
@@ -235,26 +243,48 @@ def patient():
                 else:
                     speak(said)
                 bring_into_view("answer")
-
+    family_reply()
+    now_card()
+    with st.container(key="more"):
+        show("<div class='soft'>Or tap a question</div>")
+        with st.container(key="ideas", horizontal=True):
+            for idea in ("What is next?", "Did I take my medicine?", "Where are my glasses?"):
+                st.button(idea, key=f"idea_{idea}", on_click=respond, args=(idea,))
+        with st.expander("Prefer to type?"):
+            with st.form("talk_form", clear_on_submit=True, border=False):
+                text = st.text_input("Type here")
+                if st.form_submit_button("Send", width="stretch") and text.strip():
+                    respond(text.strip())
+                    st.rerun()
     today_list()
-    with st.container(key="people"):
-        show(f"<div class='lens'>{ring('two')}<span><b>My people</b>"
-             "<span class='soft'>See the faces of your family</span></span></div>")
-        st.button("My people", on_click=go, args=("people",))  # invisible, stretched over the card above
-
     help_bar()
 
+PLACES = (("My day", "patient", "album"), ("My people", "people", "album"),
+          ("Who is with me?", "people", "scan"), ("Practice names", "people", "practice"))
+
 def help_bar():
+    """The same bar on every patient screen: where to go, and help. It never moves."""
+    here = (page, st.session_state.get("lens_view", "album") if page == "people" else "album")
     with st.container(key="helpbar"):
-        if st.button("I need help", type="primary", width="stretch"):
+        with st.container(key="places", horizontal=True):
+            for label, name, view in PLACES:
+                active = here == (name, view)
+                with st.container(key=f"place_{'day' if name == 'patient' else view}{'_here' if active else ''}"):
+                    st.button(label, key=f"go_{name}_{view}", width="stretch", on_click=go, args=(name, view))
+        if st.button("I need help", key="help", type="primary", width="stretch"):
             with st.spinner("Sending a message…"):
                 sent = core.notify("HELP: the patient pressed the help button!")
             help_dialog(sent)
 
+def lens_moved():
+    """Memory Lens can move by itself, for example "View my people" after a photo. Keep the bar in step with it."""
+    st.session_state.lens_view = st.session_state.memory_lens["view"]
+
 def people():
     """Memory Lens fills the screen above the help button. It runs in the browser, so photos stay on this device."""
     with st.container(key="people_page"):
-        memory_lens(key="memory_lens", default=None, on_change=lambda: go("patient"))  # its "My day" button
+        memory_lens(view=st.session_state.get("lens_view", "album"), turn=st.session_state.get("lens_turn", 0),
+                    key="memory_lens", default=None, on_change=lens_moved)
     help_bar()
 
 def row(icon, title, note, pill="", needs=False):
@@ -286,6 +316,34 @@ def questions():
                     core.send_reply(q, text)
                     st.rerun()
 
+def details():
+    """Name, phone and alerts. Anything set on the server is shown as already done."""
+    with st.expander("Your details and alerts", icon=":material/notifications:",
+                     expanded=st.session_state.get("show_details", False)):
+        with st.form("details", border=False):
+            name = st.text_input("Your name, as they know you", value=core.setting("name"), placeholder="Sarah")
+            phone = st.text_input("Your phone number, for the Call button", value=core.setting("phone"),
+                                  placeholder="+8801XXXXXXXXX")
+            if st.form_submit_button("Save details", width="stretch"):
+                core.save_setting("name", name)
+                core.save_setting("phone", phone)
+                st.session_state.show_details = True
+                st.rerun()
+        topic = core.setting("topic")
+        if not topic:
+            show("<p class='soft'>Get a message on your phone when they need help, miss a task or ask you something.</p>")
+            if st.button("Turn on alerts", type="primary", width="stretch"):
+                core.save_setting("topic", core.new_topic())
+                st.session_state.show_details = True
+                st.rerun()
+            return
+        show("<p>1. Install the free <b>ntfy</b> app on your phone.<br>2. In it, subscribe to this name. "
+             "Keep it private: anyone who has it can read the alerts.</p>")
+        st.code(topic, language=None)
+        if st.button("Send a test alert", width="stretch", on_click=st.session_state.update, args=({"show_details": True},)):
+            show("<p>Sent. It should be on your phone now.</p>" if core.notify("This is a test alert from Memory Buddy.")
+                 else "<div class='flag' role='alert'>The alert could not be sent. Please try again in a minute.</div>")
+
 def saved_answers():
     """Questions that come up again and again, answered in the family's own words and voice."""
     st.header("Answers in your voice", anchor=False)
@@ -316,24 +374,31 @@ def caregiver():
         show(f"<div class='brand'>{ring('two')}Memory Buddy</div>")
         st.button("Back to patient", on_click=go, args=("patient",))
     st.title("Caregiver", anchor=False)
-    pin = os.getenv("CARETAKER_PIN")
-    if not pin:
-        st.error("Set CARETAKER_PIN before using this page.")
+    if not core.setting("pin"):
+        show("<p class='soft'>Choose a PIN, so only you can change the day. You will need it each time.</p>")
+        with st.form("choose_pin"):
+            new = st.text_input("Choose a PIN (at least 4 characters)", type="password")
+            if st.form_submit_button("Save PIN", type="primary", width="stretch"):
+                if len(new.strip()) >= 4:
+                    core.choose_pin(new.strip())
+                    st.session_state.unlocked = core.pin_ok(new.strip())
+                    st.rerun()
+                st.error("Please use at least 4 characters.")
         return
     if not st.session_state.get("unlocked"):
         with st.form("pin"):
             typed = st.text_input("PIN", type="password")
             if st.form_submit_button("Open", type="primary", width="stretch"):
-                if typed == pin:
+                if core.pin_ok(typed.strip()):
                     st.session_state.unlocked = True
                     st.rerun()
                 st.error("That PIN isn't right.")
         return
 
     with st.container(key="care"):
-        if not os.getenv("NTFY_TOPIC"):
-            show("<div class='flag' role='alert'>Alerts are not reaching your phone, including calls for help. "
-                 "Set NTFY_TOPIC and restart (see README).</div>")
+        if not core.setting("topic"):
+            show("<div class='flag' role='alert'>Alerts are not reaching your phone yet, including calls for help. "
+                 "Turn them on below, under Your details and alerts.</div>")
         questions()
         with st.expander("Add a task", icon=":material/add:"):
             with st.form("add", clear_on_submit=True, border=False):
@@ -343,7 +408,13 @@ def caregiver():
                 time = right.time_input("Time", value=clock(9, 0))
                 if st.form_submit_button("Add to daily schedule", type="primary", width="stretch") and name.strip():
                     core.add_task(name.strip(), kind, f"{time:%H:%M}")
+        details()
         tasks = core.today_tasks()
+        if not tasks:
+            st.header("Start here", anchor=False)
+            show("<p class='soft'>Add your own tasks above, or try the app with an example day of meals, medicine and "
+                 "prayer. You can remove anything later.</p>")
+            st.button("Add an example day", type="primary", width="stretch", on_click=core.add_example_day)
         missed = [t for t in tasks if state(t) == "late"]
         show("<div class='stats'>"
              f"<div>{ring('yes')}<b>{sum(state(t) == 'done' for t in tasks)}</b>done</div>"

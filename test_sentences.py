@@ -156,6 +156,22 @@ misses = ["when is Karim coming home?", "when am I going home?", "where am I?", 
 check("similar but different questions do not", not any("At six" in core.reply(q)[0] or "At work" in core.reply(q)[0] for q in misses))
 check("the recording comes back unchanged", core.voice_of(core.find_saved("when are you coming home")["id"]) == b"voice")
 
-total = len(CASES) + 28
+# Setup on the caregiver page. A setting on the server always wins.
+for name in core.ENV.values():
+    os.environ.pop(name, None)
+check("nothing opens before a PIN is chosen", not core.pin_ok("") and not core.pin_ok("1234"))
+core.choose_pin("4826"); core.choose_pin("9999")
+check("only the first PIN counts, and it is not stored as typed",
+      core.pin_ok("4826") and not core.pin_ok("9999") and "4826" not in core.setting("pin"))
+os.environ["CARETAKER_PIN"] = "server"
+check("the server's PIN wins", core.pin_ok("server") and not core.pin_ok("4826"))
+del os.environ["CARETAKER_PIN"]
+core.save_setting("name", "Sarah")
+check("the caregiver's name is used at once", "Please ask Sarah" in core.reply("when is Nadia coming?")[0])
+core.save_setting("name", "")
+check("an empty name goes back to the usual words", core.CARETAKER == "your daughter")
+check("alert names cannot be guessed", core.new_topic() != core.new_topic() and len(core.new_topic()) > 25)
+
+total = len(CASES) + 34
 print(f"\n{total - bad} of {total} passed")
 sys.exit(1 if bad else 0)

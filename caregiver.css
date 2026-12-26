@@ -29,8 +29,8 @@ h1{font-size:1.75rem!important;font-weight:700!important}.block-container h2{fon
 [class*="st-key-question_"] .row{box-shadow:none;padding-left:0;padding-right:0}
 .stApp textarea{font-size:1rem!important;background:var(--bg);color:var(--ink)!important}
 /* the caregiver's recorder is smaller than the patient's microphone */
-[data-testid="stAudioInputActionButton"]:first-child{width:4.5rem!important;min-width:4.5rem!important;height:4.5rem!important}
-[data-testid="stAudioInputActionButton"]:first-child svg{width:2rem!important;height:2rem!important}
+[data-testid="stAudioInputActionButton"]:first-child{width:4.5rem!important;min-width:4.5rem!important;height:4.5rem!important;background:var(--primary)!important}
+[data-testid="stAudioInputActionButton"]:first-child svg{width:2rem!important;height:2rem!important;color:var(--card)!important;fill:var(--card)!important}
 @media(max-width:560px){
 [class*="st-key-said_"]:has(button[kind^="primary"])>div:first-child{flex-basis:100%!important}
 [class*="st-key-said_"]:has(button[kind^="primary"])>div:not(:first-child){flex:1 1 0!important}
