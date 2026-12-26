@@ -72,7 +72,7 @@ It missed 3 of 20 calls for help, so the **I need help** button never leaves the
 - Medicine and emergency situations are never left to an AI's judgement.
 
 ## What we built during ForgeHacks
-**Before the event (December 16 to 18):** a first version with a daily schedule, a help button, phone alerts and simple questions, and a separate *Memory Lens* prototype that matched faces.
+**Before the event (December 16 to 18):** a first version with a daily schedule, a help button, phone alerts and simple questions, and a separate *Memory Lens* prototype that matched faces. The organisers confirmed that building on it was allowed if the changes were substantial.
 
 **During ForgeHacks:** everything else, including the trained model, *Message for me*, the family's own words, private family links, replies and voice recordings, *Help me get home*, Patterns, name practice, the new design, and joining Memory Lens and Memory Buddy into one app.
 
