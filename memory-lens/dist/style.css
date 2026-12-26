@@ -1,10 +1,6 @@
 /* Memory Lens look. The same tokens are used in ../../style.css (Memory Buddy). */
-@font-face{font-family:"Hind Siliguri";font-weight:400;font-display:swap;src:url("fonts/hind-siliguri-bengali-400-normal.woff2") format("woff2");unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+200C-200D,U+20B9,U+25CC}
-@font-face{font-family:"Hind Siliguri";font-weight:600;font-display:swap;src:url("fonts/hind-siliguri-bengali-600-normal.woff2") format("woff2");unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+200C-200D,U+20B9,U+25CC}
-@font-face{font-family:"Anek Bangla";font-weight:100 800;font-display:swap;src:url("fonts/anek-bangla-bengali-wght-normal.woff2") format("woff2");unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+200C-200D,U+20B9,U+25CC}
-@font-face{font-family:"Hind Siliguri";font-weight:400;font-display:swap;src:url("fonts/hind-siliguri-latin-400-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-200B,U+2010-206F,U+20AC,U+2122}
-@font-face{font-family:"Hind Siliguri";font-weight:600;font-display:swap;src:url("fonts/hind-siliguri-latin-600-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-200B,U+2010-206F,U+20AC,U+2122}
-@font-face{font-family:"Anek Bangla";font-weight:100 800;font-display:swap;src:url("fonts/anek-bangla-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-200B,U+2010-206F,U+20AC,U+2122}
+@font-face{font-family:"Nunito";font-weight:200 1000;font-display:swap;src:url("fonts/nunito-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF}
+@font-face{font-family:"Nunito";font-weight:200 1000;font-display:swap;src:url("fonts/nunito-latin-wght-normal.woff2") format("woff2")}
 :root{
 /* Six colours, one meaning each. See design/DESIGN.md */
 --primary:#4a2545;   /* you can press this */
@@ -16,7 +12,7 @@
 --yes-tint:#e6eeda;--open-tint:#e2e7f6;--two-tint:#d9ecef;--live-tint:#f6e3f0;
 /* patient screens: peach. The caregiver page swaps these for slate. */
 --bg:#fff4e8;--card:#fffcf8;--line:#e8d5c1;--ink:#2e1f2b;--soft:#544350;
---font:"Hind Siliguri",system-ui,sans-serif;
+--font:"Nunito",system-ui,sans-serif;
 --shadow:0 1px 3px #2e1f2b1f;
 --ring-yes:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='%23000' stroke='none' fill-rule='evenodd' d='M60 6a54 54 0 1 0 0 108A54 54 0 1 0 60 6zM34.500 65.5l5.700-6.600L53 70.500 79.500 41.5l6.700 6L53.700 83.5z'/%3E%3C/svg%3E");
 --ring-open:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='12' d='M87 21.500A47 47 0 1 1 33 21.500'/%3E%3C/svg%3E");
@@ -25,7 +21,7 @@
 --ring-later:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='60' cy='60' r='47' stroke-width='8' stroke-dasharray='1 20'/%3E%3C/svg%3E");
 --ring-look:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='60' cy='60' r='50' stroke-width='5'/%3E%3Cg fill='%23000' stroke='none'%3E%3Ccircle cx='42' cy='60' r='6'/%3E%3Ccircle cx='60' cy='60' r='6'/%3E%3Ccircle cx='78' cy='60' r='6'/%3E%3C/g%3E%3C/svg%3E");
 }
-body.care{--bg:#f1f4f8;--card:#fff;--line:#ccd5e0;--ink:#17212e;--soft:#414d5e;--font:"Anek Bangla",system-ui,sans-serif;font-size:16px}
+body.care{--bg:#f1f4f8;--card:#fff;--line:#ccd5e0;--ink:#17212e;--soft:#414d5e;--font:"Nunito",system-ui,sans-serif;font-size:16px}
 .ring{display:block;flex:none;width:2.4rem;height:2.4rem;background:var(--soft);-webkit-mask:var(--r) center/contain no-repeat;mask:var(--r) center/contain no-repeat}
 .ring.yes{--r:var(--ring-yes);background:var(--yes)}.ring.open{--r:var(--ring-open);background:var(--open)}.ring.two{--r:var(--ring-two);background:var(--two)}
 .ring.now{--r:var(--ring-now);background:var(--live)}.ring.later{--r:var(--ring-later)}.ring.look{--r:var(--ring-look)}
@@ -34,15 +30,15 @@ body.care{--bg:#f1f4f8;--card:#fff;--line:#ccd5e0;--ink:#17212e;--soft:#414d5e;-
 html{font-size:16px}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:22px;line-height:1.6}
 button,input,textarea,select{font:inherit;color:inherit}
-h1,h2,h3{font-weight:600;letter-spacing:-.01em;line-height:1.25;text-wrap:balance}
-button,.file-button{cursor:pointer;border-radius:24px;padding:12px 22px;font-size:24px;line-height:1.25;font-weight:600;min-height:72px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;border:2px solid var(--primary);transition:transform .1s}
+h1,h2,h3{font-weight:700;letter-spacing:-.01em;line-height:1.25;text-wrap:balance}
+button,.file-button{cursor:pointer;border-radius:24px;padding:12px 22px;font-size:24px;line-height:1.25;font-weight:700;min-height:72px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;border:2px solid var(--primary);transition:transform .1s}
 button:active{transform:scale(.98)}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.file-button:focus-within{outline:4px solid var(--live);outline-offset:4px}
 button:disabled{opacity:.5;cursor:not-allowed}
 .outline{background:var(--card);color:var(--primary);text-decoration:none}.outline:hover{background:var(--live-tint)}
 .primary{background:var(--primary);color:var(--card);box-shadow:0 2px 0 #2e1f2b40}.primary:hover{background:#5d3357}
 header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px max(24px,calc(50vw - 556px))}
-.brand{display:flex;align-items:center;gap:12px;font-size:26px;font-weight:600;line-height:1.2}
+.brand{display:flex;align-items:center;gap:12px;font-size:26px;font-weight:700;line-height:1.2}
 .brand small{display:block;font-size:22px;font-weight:400;color:var(--soft)}
 .logo{flex:none;width:44px;height:44px;font-size:0;background:var(--primary);-webkit-mask:var(--ring-two) center/contain no-repeat;mask:var(--ring-two) center/contain no-repeat}
 .header-actions{display:flex;gap:10px}.header-actions .outline{min-height:52px;font-size:22px;padding:8px 18px;border-radius:16px;white-space:nowrap}
@@ -58,7 +54,7 @@ main{max-width:1160px;margin:auto;padding:16px 24px 45px}
 .people{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px}
 .person{position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:32px;overflow:hidden}
 .person img{width:100%;aspect-ratio:1.05;object-fit:cover;object-position:center 42%;display:block}
-.person-body{padding:18px 20px 20px;display:flex;flex-direction:column;flex:1}.person h3{font-size:32px;margin:0}.relation{font-weight:600;margin:0}.occupation{color:var(--soft);margin:2px 0 16px}
+.person-body{padding:18px 20px 20px;display:flex;flex-direction:column;flex:1}.person h3{font-size:32px;margin:0}.relation{font-weight:700;margin:0}.occupation{color:var(--soft);margin:2px 0 16px}
 .person button{width:100%;margin-top:auto}
 /* The whole card opens the person: the button's click area is stretched over it. */
 .person button::after{content:"";position:absolute;inset:0;border-radius:32px}.person:hover{border-color:var(--primary)}.person:focus-within{outline:4px solid var(--live);outline-offset:4px}.person button:focus-visible{outline:none}.person button:active{transform:none}
@@ -97,7 +93,7 @@ dialog h2{font-size:38px;margin:12px 0 0}dialog p{margin:4px 0}dialog button:not
 .care button,.care .file-button{min-height:48px;font-size:16px;border-radius:16px;padding:10px 18px}
 .care .header-actions .outline{min-height:48px;font-size:16px;padding:8px 14px}.care .brand small,.care footer,.care .muted{font-size:15px}.care .section-head h2{font-size:28px;font-weight:700}
 .care .form-card{border:0;border-radius:16px;box-shadow:var(--shadow)}.form-card h3{margin:0 0 9px;font-size:20px}.form-card>p{color:var(--soft);margin:6px 0}
-.form-card label:not(.consent){display:block;margin:14px 0;font-weight:600}
+.form-card label:not(.consent){display:block;margin:14px 0;font-weight:700}
 .form-card input:not([type=checkbox]),.form-card select,.form-card textarea{display:block;width:100%;min-height:48px;margin-top:5px;border:1px solid var(--soft);border-radius:12px;background:var(--card);padding:10px 12px;font-weight:400}
 .consent{display:flex;gap:10px;align-items:flex-start}.consent input{width:24px;height:24px;flex-shrink:0;accent-color:var(--primary)}
 .voice-box{background:var(--bg);border-radius:16px;padding:15px;margin:14px 0}.voice-box p{margin:4px 0}.voice-box .actions{margin-top:10px}
@@ -117,3 +113,23 @@ main{padding:8px 16px 25px}.intro{padding:26px 22px}.intro-art{display:none}.int
 .inside .intro{padding:16px 22px;margin-bottom:20px}.inside .intro h1{font-size:28px}.inside .intro :is(.eyebrow,p:last-child){display:none}.inside .intro-art{width:72px;height:72px}
 @media(max-width:560px){.inside header{padding:10px 16px;flex-wrap:nowrap}.inside .header-actions{width:auto}.inside header{gap:8px}.inside .brand{font-size:20px;white-space:nowrap;gap:6px}.inside .logo{width:30px;height:30px}.inside .header-actions .outline{padding:6px 10px;font-size:19px;min-height:48px;white-space:nowrap}.inside #album .section-head{flex-wrap:nowrap}.inside .tag{white-space:nowrap}.inside .practice-photo{aspect-ratio:1.4}}
 .inside.locked #caregiver,.inside #backPatient{display:none}.inside:not(.locked) header{display:none}
+
+/* Who is with me? on a phone: each step shows only what it needs, so the camera button and the name are never below the screen */
+.result button+button{margin-top:10px}
+#scan[data-step="looking"] .actions,#scan[data-step="looking"] .test-strip{display:none}
+#scan[data-step="looking"] #status{color:var(--ink);font-weight:700;text-align:center}
+@media(prefers-reduced-motion:no-preference){#scan[data-step="looking"] #queryImage{animation:look 1.4s ease-in-out infinite alternate}@keyframes look{to{opacity:.6}}}
+@media(max-width:850px){
+#scan:is([data-step="idle"],[data-step="camera"],[data-step="looking"]) .result,#scan[data-step="done"] .camera-card{display:none}
+#scan[data-step="idle"] .preview{display:none}#scan[data-step="idle"] .actions{margin-top:0}
+#scan:not([data-step="idle"]) .section-head,.inside:has(#scan:not([hidden]):is([data-step="camera"],[data-step="looking"],[data-step="done"])) header{display:none}
+#scan:not([data-step="idle"]){padding-top:12px}
+#scan[data-step="camera"] :is(.file-button,.test-strip,#status){display:none}
+#scan:is([data-step="camera"],[data-step="looking"]) .preview{min-height:170px;height:calc(100vh - 270px);max-height:520px}
+#scan[data-step="done"] .result{min-height:0;justify-content:flex-start}
+#scan[data-step="done"] .match-photo{width:min(60%,190px,34vh)}.result .match-photo{margin-bottom:6px}
+#scan[data-step="done"] .result h3{margin-top:2px}#scan[data-step="done"] .result-icon.open{width:110px;height:110px}
+}
+@media(min-width:851px){#scan .preview{aspect-ratio:auto;height:clamp(200px,calc(100vh - 350px),460px)}#scan .result{justify-content:flex-start;min-height:0}#scan .match-photo{width:min(100%,220px,30vh)}
+#scan .result-icon,#scan .result-icon.open{width:104px;height:104px}#scan .section-head{margin-bottom:12px}}
+#scan[data-step="camera"] .file-button{display:none}

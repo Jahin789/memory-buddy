@@ -160,7 +160,7 @@ def family_reply():
 @st.fragment(run_every="60s")
 def today_line():
     n = core.now()
-    show(f"<div class='date'>{n:%A}, {n.day} {n:%B} · {nice(f'{n:%H:%M}')}</div>")
+    show(f"<div class='date'>{n:%A}, {n.day} {n:%B} <span>· {nice(f'{n:%H:%M}')}</span></div>")
 
 @st.fragment(run_every="60s")
 def now_card():
