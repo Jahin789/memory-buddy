@@ -299,6 +299,19 @@ def notify_once(key, msg):
     if new:
         notify(msg)
 
+def notify_repeats(key, msg):
+    """Send an alert the first time in an hour, and again when it keeps coming back: a worry said six times is not one worry."""
+    query("INSERT INTO asks VALUES(?,?)", (key, now().isoformat()))
+    n = query("SELECT COUNT(*) FROM asks WHERE q=? AND at>=?", (key, (now() - timedelta(hours=1)).isoformat()))[0][0]
+    if n == 1:
+        notify(msg)
+    elif n in (3, 6, 12):
+        notify(f"{n} times in the last hour. {msg}")
+
+def phone_reached():
+    """True when alerts are on and nothing is still waiting to go out, so "I've sent a message" is never a guess."""
+    return bool(setting("topic")) and not query("SELECT 1 FROM outbox WHERE sent=0 LIMIT 1")
+
 SENDING = globals().get("SENDING") or threading.Lock()  # the app and its watcher share a process: never send the same alert twice
 
 def flush():
@@ -723,7 +736,8 @@ def ask_and_say(text, more=""):
     ask_family(text)
     notify_once("question-" + " ".join(normalize(text)), f"Patient asked something I can't answer: {text}")
     if set(re.findall(r"[a-z]+", text.lower())) & caretaker_words():  # never "ask Sarah" where Sarah is
-        return f"I don't know yet. I've left {caretaker()} a message." + more
+        return (f"I don't know yet. I've sent {caretaker()} a message." if phone_reached() else
+                f"I don't know yet. I couldn't reach {caretaker()}'s phone.") + more
     return idk() + more
 
 def everyday(text):
@@ -813,11 +827,17 @@ def reply(text):
     answer = known or item_memory(text)
     if answer:
         return answer, None
-    if phrases.feels_bad(text) or phrases.needs_something(text):
+    moment, medicine = phrases.moment(text), about_medicine(text)
+    asks_about_medicine = medicine and ("?" in text or phrases.unsure(text) or re.search(r"\b(?:did|have|should|can) i\b", greeting))
+    if (moment or phrases.needs_something(text)) and not asks_about_medicine:
         ask_family(text)
-        notify_once("feeling-" + greeting, f"Patient said: {text}")
-        kind_words = NOT_ALONE if phrases.feels_bad(text) else "Okay"
-        return f"{kind_words}. I've left a message for {caretaker()}. If you want someone now, tap \"I need help\".", None
+        notify_repeats(f"feeling-{moment or 'need'}", f"Patient said: {text}")
+        kind_words = NOT_ALONE if moment else "Okay"
+        message = f"I've sent {caretaker()} a message." if phone_reached() else f"I couldn't reach {caretaker()}'s phone."
+        warning = f" Please ask {caretaker()} before you take any medicine." if medicine else ""
+        return f"{kind_words}. {message}{warning} If you want someone now, tap \"I need help\".", None
+    if phrases.ask_about_amount(text):
+        return ask_and_say(text, " Don't take any more until you've asked."), None
     tasks, current = today_tasks(), now_minutes()
     if phrases.did_it(text):
         due = [t for t in tasks if not t["done_at"] and 0 <= current - minutes(t["time"]) <= 180]
