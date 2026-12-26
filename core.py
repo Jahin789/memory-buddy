@@ -932,3 +932,156 @@ def reply(text):
         return ask_and_say(text), None
     # not understood and not a question: be kind, do not alert the caretaker
     return "I'm not sure I understood. You can say it another way. If you want someone, tap \"I need help\".", None
+
+# ---------- patterns over weeks ----------
+# Built only from what Memory Buddy already records, so nobody has to type numbers in. These are what the patient
+# said and did with the app, not medical measurements.
+def patterns(days=7):
+    """One row per day, oldest first, for the last `days` days including today."""
+    today = now().date()
+    start = today - timedelta(days=days - 1)
+    first = start.isoformat()
+    tasks = [dict(zip(("id", "name", "kind", "time"), r)) for r in query("SELECT id, name, kind, time FROM tasks WHERE active=1")]
+    done = set(query("SELECT task_id, day FROM done WHERE day>=?", (first,)))
+    since = query("SELECT MIN(day) FROM done")[0][0] or today.isoformat()  # before the first record there is nothing to count
+    asked, feelings, helps = {}, {}, {}
+    for q, at in query("SELECT q, at FROM asks WHERE at>=?", (first,)):
+        if not q.startswith("feeling-"):
+            asked.setdefault(at[:10], []).append(q)
+    for day, n in query("SELECT substr(at, 1, 10), COUNT(*) FROM felt WHERE at>=? GROUP BY 1", (first,)):
+        feelings[day] = n
+    for day, n in query("SELECT day, COUNT(*) FROM questions WHERE task_id=? AND day>=? GROUP BY day", (HELP, first)):
+        helps[day] = n
+    rows = []
+    for i in range(days):
+        day = start + timedelta(days=i)
+        key = day.isoformat()
+        # today only counts what was already due, so a morning never looks like a bad day
+        due = [] if key < since else [t for t in tasks if day < today or minutes(t["time"]) + 30 <= now_minutes()]
+        missing = [t for t in due if (t["id"], key) not in done]
+        rows.append({"day": key, "planned": len(due), "done": len(due) - len(missing),
+                     "missing": [t["name"] for t in missing],
+                     "medicine_missing": sum(t["kind"] == "medicine" for t in missing),
+                     "questions": len(asked.get(key, [])), "asked": asked.get(key, []),
+                     "feelings": feelings.get(key, 0), "help": helps.get(key, 0)})
+    return rows
+
+def _median(values):
+    values = sorted(values)
+    n = len(values)
+    return 0 if not n else values[n // 2] if n % 2 else (values[n // 2 - 1] + values[n // 2]) / 2
+
+def stand_out(rows):
+    """Days that look different from the others, in plain words. Needs a few days to compare with."""
+    if len([r for r in rows if r["planned"] or r["questions"] or r["feelings"]]) < 4:
+        return []
+    usual = {k: _median([len(r["missing"]) if k == "missing" else r[k] for r in rows])
+             for k in ("missing", "questions", "feelings")}
+    notes, counted = [], [r for r in rows if r["planned"]]
+    for name in sorted({n for r in rows for n in r["missing"]}):
+        times = sum(name in r["missing"] for r in rows)
+        if times >= 3 and times >= len(counted) / 5:
+            notes.append(f"{name} was not recorded on {times} of {len(counted)} days.")
+    for r in rows:
+        if r["day"] == now().date().isoformat():
+            continue  # today is not over yet
+        label = datetime.fromisoformat(r["day"]).strftime("%a %d %b")
+        said = []
+        if len(r["missing"]) >= max(2, usual["missing"] + 2):
+            said.append(f"{len(r['missing'])} tasks not recorded, more than usual")
+        if r["medicine_missing"] >= 2:
+            said.append("no medicine recorded")
+        if r["feelings"] >= max(2, usual["feelings"] + 2):
+            said.append(f"said they felt worried, sad or alone {r['feelings']} times")
+        if r["questions"] >= max(5, usual["questions"] * 2):
+            said.append(f"asked {r['questions']} questions, more than usual")
+        if r["help"]:
+            said.append("asked for help")
+        if said:
+            notes.append(f"{label}: " + "; ".join(said) + ".")
+    return notes
+
+def totals(rows):
+    asked = [q for r in rows for q in r["asked"]]
+    top = max(set(asked), key=asked.count) if asked else ""
+    medicine = sum(r["medicine_missing"] for r in rows)
+    return {"days": len(rows), "planned": sum(r["planned"] for r in rows), "done": sum(r["done"] for r in rows),
+            "medicine_not_recorded": medicine, "questions": len(asked), "most_asked": top,
+            "most_asked_times": asked.count(top) if top else 0, "help_days": sum(bool(r["help"]) for r in rows),
+            "hard_feelings": sum(r["feelings"] for r in rows)}
+
+def plain_summary(rows):
+    """The summary written from the numbers alone. Also what is shown when Gemini can't answer."""
+    t = totals(rows)
+    lines = [f"Over the last {t['days']} days, {t['done']} of {t['planned']} planned tasks were recorded as done"
+             + (f" ({round(100 * t['done'] / t['planned'])}%)." if t["planned"] else ".")]
+    lines.append(f"Medicine was not recorded {t['medicine_not_recorded']} times." if t["medicine_not_recorded"]
+                 else "Every medicine was recorded.")
+    if t["questions"]:
+        lines.append(f"They asked {t['questions']} questions. The most common was \"{t['most_asked']}\" "
+                     f"({t['most_asked_times']} times).")
+    if t["hard_feelings"]:
+        lines.append(f"They said they felt worried, sad or alone {t['hard_feelings']} time{'s' if t['hard_feelings'] > 1 else ''}.")
+    if t["help_days"]:
+        lines.append(f"They asked for help on {t['help_days']} day{'s' if t['help_days'] > 1 else ''}.")
+    lines.append("These are counts of what the patient told Memory Buddy, not medical measurements.")
+    return " ".join(lines)
+
+def ai_summary(rows):
+    """A short note for a doctor's visit, written by Gemini from the numbers only. Returns (text, by_gemini)."""
+    plain = plain_summary(rows)
+    if not (os.getenv("GEMINI_API_KEY") and os.getenv("GEMINI_MODEL")):
+        return plain, False
+    facts = {"totals": totals(rows), "days_that_stand_out": stand_out(rows)}
+    prompt = f"""You help a family caregiver prepare for a doctor's visit for someone with early dementia.
+Facts from a memory-aid app, counted from what the patient told it: {json.dumps(facts)}
+Write 4 to 6 short, plain sentences for the doctor. Use only these facts and numbers. Do not diagnose, do not explain
+causes, do not advise about medicine. Mention any days that stand out. End by saying these are the patient's own
+reports to the app, not measurements. Return JSON: {{"summary": "..."}}"""
+    try:
+        from google import genai
+        client = genai.Client(http_options={"timeout": 20000})
+        for model in [m.strip() for m in os.environ["GEMINI_MODEL"].split(",") if m.strip()]:
+            try:
+                res = client.models.generate_content(model=model, contents=prompt,
+                                                     config={"response_mime_type": "application/json"})
+                text = json.loads(res.text).get("summary", "")
+                if isinstance(text, str) and 40 <= len(text.strip()) <= 1500:
+                    print("Summary written by Gemini:", model)
+                    return text.strip(), True
+            except Exception as e:
+                print(f"{model} did not write the summary:", e)
+    except Exception as e:
+        print("Gemini unavailable for the summary:", e)
+    return plain, False
+
+def add_example_weeks(days=28):
+    """Made-up history for a demo, clearly marked as an example on the page. Never used for real families."""
+    import random
+    rnd = random.Random(7)
+    if not query("SELECT 1 FROM tasks WHERE active=1 LIMIT 1"):
+        add_example_day()
+    tasks = query("SELECT id, kind, time, name FROM tasks WHERE active=1")
+    today = now().date()
+    questions = ["where are my glasses", "when is lunch", "where is my daughter", "what day is it"]
+    con = db()
+    with con:
+        for back in range(1, days):
+            day = today - timedelta(days=back)
+            key, recent = day.isoformat(), back <= 7
+            for task_id, kind, time, name in tasks:
+                chance = 0.93 if kind != "medicine" else 0.9
+                if recent and "night" in name.lower():
+                    chance = 0.35  # a pattern for the demo: night medicine slipping this week
+                if rnd.random() < chance:
+                    h, m = map(int, time.split(":"))
+                    con.execute("INSERT OR IGNORE INTO done VALUES(?,?,?)", (task_id, key, f"{h:02}:{min(m + 7, 59):02}"))
+            for _ in range(rnd.randint(1, 5 if recent else 3)):
+                con.execute("INSERT INTO asks VALUES(?,?)", (rnd.choice(questions), f"{key}T{rnd.randint(9, 20):02}:00:00+06:00"))
+            for _ in range(rnd.choice([0, 0, 1, 1, 2, 3] if recent else [0, 0, 0, 1])):
+                con.execute("INSERT INTO felt(moment, said, at, played) VALUES(?,?,?,?)",
+                            ("worried", "I feel worried", f"{key}T18:30:00+06:00", 0))
+        help_day = (today - timedelta(days=3)).isoformat()
+        con.execute("INSERT INTO questions(q, task_id, day, asked, closed) VALUES(?,?,?,?,1)", ("I need help", HELP, help_day, "19:10"))
+    con.close()
+    save_setting("example_weeks", today.isoformat())

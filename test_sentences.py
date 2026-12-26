@@ -428,6 +428,22 @@ with core.only(core.new_family()):
     check("get home: shows the saved address", card["home"] == "12 Lake Road, Dhaka")
     check("get home: phone number is cleaned for calling", card["phone"] == "+8801711000000")
 
+# Patterns over weeks: counted from what the app recorded, never typed in.
+with core.only(core.new_family()):
+    rows = core.patterns(7)
+    check("patterns: nothing to show before any use", not any(r["planned"] for r in rows) and core.stand_out(rows) == [])
+    core.add_example_weeks()
+    rows = core.patterns(7)
+    check("patterns: one row per day", len(rows) == 7 and rows[-1]["day"] == core.now().date().isoformat())
+    check("patterns: done and not recorded add up", all(r["done"] + len(r["missing"]) == r["planned"] for r in rows))
+    notes = core.stand_out(rows)
+    check("patterns: a task missed again and again is named", any(n.startswith("Night medicine was not recorded") for n in notes))
+    check("patterns: today is never called out", not any(n.startswith(core.now().strftime("%a %d %b")) for n in notes))
+    plain = core.plain_summary(rows)
+    check("patterns: summary says it is not a measurement", "not medical measurements" in plain)
+    os.environ.pop("GEMINI_API_KEY", None)
+    check("patterns: without Gemini the plain summary is used", core.ai_summary(rows) == (plain, False))
+
 total = ran
 print(f"\n{total - bad} of {total} passed")
 sys.exit(1 if bad else 0)
