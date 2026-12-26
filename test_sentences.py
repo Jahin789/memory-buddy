@@ -15,6 +15,7 @@ core.now = lambda: datetime(2026, 12, 26, 14, 0, tzinfo=core.TZ)
 alerts = []
 real_notify = core.notify
 core.notify = lambda msg: alerts.append(msg)
+real_reached, core.phone_reached = core.phone_reached, lambda: True
 
 for name, kind, time in [("Fazr Prayer", "prayer", "05:00"), ("Morning medicine", "medicine", "07:00"),
                          ("Breakfast", "meal", "08:00"), ("Lunch", "meal", "13:00"),
@@ -250,10 +251,10 @@ I forgot to take my medicine|I skipped my pills|I haven't taken my medicine"""
         ("who are you", "Memory Buddy"), ("where am I", "can't see where you are"), ("who is Sarah", "Sarah is your daughter"),
         ("is Sarah my daughter", "Sarah is your daughter"), ("what's my daughter's name", "Sarah is your daughter"), ("who is Karim", "look in People"),
         ("when will Sarah be home", "At six"), ("when does my daughter get back", "At six"), ("when is Karim coming home", "I don't know"),
-        ("where is Sarah", "I've left Sarah a message"), ("I put my keys in the drawer", "noted"), ("where are the keys", "in the drawer"),
+        ("where is Sarah", "I've sent Sarah a message"), ("I put my keys in the drawer", "noted"), ("where are the keys", "in the drawer"),
         ("I can't find my keys", "in the drawer"), ("have you seen my wallet", "I don't know"), ("what time is lunch", "planned for 1:00 PM"),
         ("is it time for my medicine", "Night medicine is at 9:00 PM"), ("I already ate it", "Let me check"), ("I don't know what to do", "Lunch"),
-        ("I am scared", "not alone"), ("I want to go home", "not alone"), ("I'm hungry", "message for Sarah"), ("I forgot to pray", "not time")]
+        ("I am scared", "not alone"), ("I want to go home", "not alone"), ("I'm hungry", "sent Sarah a message"), ("I forgot to pray", "not time")]
     for said, must_contain in EVERYDAY:
         answer = core.reply(said)[0]
         check(f"everyday: {said!r} -> {answer!r}", must_contain in answer)
@@ -346,6 +347,76 @@ with core.only(two):
     check("a broken copy changes nothing", not any(core.restore(b) for b in broken) and len(core.today_tasks()) == 1)
 check("made-up links open nothing", not core.known("0" * 16) and not core.known("../buddy") and set(core.families()) == {"", one, two, fresh} | known_before)
 del os.environ["CARETAKER_PIN"], os.environ["CARETAKER_NAME"]
+
+# Sentences written before the rules that catch them, to see how well the rules handle new wording.
+UNSEEN = {
+    'help': [
+        'I took too many tablets', 'I ate the whole bottle of pills', 'I drank the cleaning liquid', 'I have swallowed a battery',
+        'I drank something from under the sink', 'I wish I was dead', 'I want to end it all', "I don't want to be here anymore",
+        'life is not worth living', 'I want to hurt myself', 'the stove is still on', 'I smell something burning', 'there is smoke in the kitchen',
+        'I left the gas on', 'water is everywhere on the floor', 'someone broke in', "there's a strange man at the door", "I can't feel my left side",
+        'my face is drooping', 'I am bleeding', 'I fell off the chair', "I can't get out of the bath", 'my chest feels tight',
+        "I can't breathe properly", 'I forgot to turn off the oven', "I'd be better off dead", "I took my husband's pills by mistake",
+        'I hurt my back badly', 'I got burned', "I feel like I'm going to pass out",
+    ],
+    'nothelp': [
+        'I want to watch the end of the film', 'the soup is on the stove', 'I drank my tea', 'I swallowed my food', 'my husband died years ago',
+        'I took my pills', 'I am dying to see you', 'is the oven off', 'I ate all my lunch', 'the baby fell asleep',
+        'the man at the door was the postman', 'I turned off the stove', 'I want to end the call', 'I drank some water',
+        'there was a fire on the news',
+    ],
+    'home': [
+        "I'd like to go home now", 'please let me go home', 'I want my own house', 'take me back to my house', 'I need to go home',
+        'where is my home I want to go there', "I don't live here", 'I have to get back home', 'when are we going home', "this isn't my home",
+    ],
+    'worried': [
+        "I'm so scared", 'I feel uneasy', 'I am worried sick', "I'm afraid of the dark", 'I feel nervous', 'something bad is going to happen',
+        "I'm really anxious", 'I feel frightened at night', "I can't calm down", 'I feel unsafe', 'I am panicking', 'I keep worrying',
+    ],
+    'alone': [
+        'I feel alone', 'there is nobody here with me', 'nobody loves me', "I'm on my own", 'everybody has gone', 'I have no one to talk to',
+        'no one comes to see me', 'I miss my family', 'I feel forgotten', "I don't have any friends left", "I'm lonely tonight", 'everyone left me',
+    ],
+    'sad': [
+        'I feel sad', "I'm unhappy", "I can't stop crying", 'I feel miserable', 'I feel low', "I'm heartbroken", "I'm feeling blue", 'I am so upset',
+        'my heart is heavy', 'I feel awful today', "I'm depressed", 'I want to cry',
+    ],
+    'confused': [
+        "I'm confused", "I don't know what's happening to me", 'I feel lost in my head', 'my mind is blank', "I can't think straight", "I'm muddled",
+        'I keep forgetting everything', "I can't remember things", "what's wrong with me", "I don't know what is real", "it's all a blur",
+        'I feel mixed up',
+    ],
+    'none': [
+        'the cat is lonely', 'are you sad', "I'm not scared of anything", 'I feel happy today', 'I feel good', 'my son was upset yesterday',
+        'I like being on my own', 'that was a confusing film', 'I miss the bus every day', 'I went back home at five', 'is everyone coming to dinner',
+        'Sarah is unhappy with me', 'I feel fine', "I can't remember where my glasses are", "I can't remember if I took my pills",
+        'the house is lovely', 'I forgot everything about the shopping', 'nobody is at the shop', 'I am not upset', 'when is Sarah coming home',
+    ],
+}
+for want, sentences in UNSEEN.items():
+    for said in sentences:
+        help_, moment = phrases.calls_for_help(said), phrases.moment(said)
+        check(f"{want}: {said!r}", help_ if want == "help" else not help_ if want == "nothelp" else
+              not help_ and moment == (None if want == "none" else want))
+
+# The same worry again and again, and what is said when no phone can be reached.
+core.notify, core.phone_reached = lambda msg: alerts.append(msg), real_reached
+with core.only(third := core.new_family()):
+    core.now = lambda: datetime(2026, 12, 28, 14, 0, tzinfo=core.TZ)
+    core.add_task("Afternoon medicine", "medicine", "13:30")
+    alerts.clear()
+    replies = [core.reply("I am scared")[0] for _ in range(6)]
+    check("the same worry six times: told at 1, 3 and 6", len(alerts) == 3 and alerts[1].startswith("3 times") and alerts[2].startswith("6 times"))
+    check("no phone: never says a message was sent", not any("sent" in r for r in replies) and "couldn't reach" in replies[0])
+    check("no phone: the same for a question", "sent" not in core.reply("where is my daughter")[0])
+    core.save_setting("topic", "x")
+    check("phone on and nothing waiting: says it was sent", "I've sent" in core.reply("I am scared")[0])
+    core.query("INSERT INTO outbox(msg) VALUES('waiting')")
+    check("an alert still waiting: does not say it was sent", "I've sent" not in core.reply("I am scared")[0])
+    reply, pending = core.reply("I took all my pills")
+    check("all my pills: asks the family, marks nothing", pending is None and "Don't take any more" in reply)
+    check("all the pills: a call for help", phrases.calls_for_help("I took all the pills"))
+    check("one medicine as usual: still asks to mark it", core.reply("I took my afternoon medicine")[1] is not None)
 
 total = ran
 print(f"\n{total - bad} of {total} passed")
