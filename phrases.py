@@ -61,7 +61,8 @@ def calls_for_help(text, names=()):
 FEELING = re.compile(r"\bi (?:\w+ ){0,3}(?:scared|afraid|frightened|worried|lonely|alone|sad|upset|crying|anxious|nervous|confused)\b"
                      r"|\bi (?:want|need|would like|have) to go home\b|\btake me home\b"
                      r"|\bi miss (?!the\b)"
-                     r"|\b(?:nobody|no one)(?: is)? (?:here|with me|coming)\b|\bwhere is (?:everyone|everybody)\b|\bam i (?:all )?alone\b")
+                     r"|\b(?:nobody|no one)(?: is)? (?:here|with me|coming)\b|\bwhere is (?:everyone|everybody)\b|\bam i (?:all )?alone\b"
+                     r"|\bi do not (?:know|understand) what is (?:going on|happening)\b|\bwhat is happening to me\b|\beverything is (?:so )?confusing\b")
 
 NEED = re.compile(r"\bi am (?:\w+ )?(?:hungry|thirsty|cold|hot|freezing)\b|\bi need (?:to (?:go to|use) )?(?:the )?(?:toilet|bathroom|water)\b")
 
@@ -75,6 +76,20 @@ def what_now(text):
 
 def feels_bad(text):
     return bool(FEELING.search(DENIED.sub("", plain(text))))
+
+MOMENT = [(moment, re.compile(p)) for moment, p in (
+    ("home", r"\bgo home\b|\btake me home\b"),
+    ("confused", r"\bconfus|\bgoing on\b|\bhappening\b"),
+    ("alone", r"\b(?:lonely|alone|nobody|no one|everyone|everybody)\b|\bi miss\b"),
+    ("sad", r"\b(?:sad|upset|crying)\b"),
+)]
+
+def moment(text):
+    """Which hard moment this is: "home", "confused", "alone", "sad" or "worried". None when it is not one."""
+    s = DENIED.sub("", plain(text))
+    if not FEELING.search(s):
+        return None
+    return next((name for name, p in MOMENT if p.search(s)), "worried")
 
 UNSURE = re.compile(r"\b(?:do not|cannot|did not) (?:really )?(?:remember|recall|know)\b|\bnot (?:\w+ )?(?:sure|certain)\b|\bunsure\b"
                     r"|\b(?:forgot|forget|forgotten|wonder|wondering)\b(?! to\b)|\b(?:maybe|perhaps|probably|might have|may have)\b|\bi (?:think|guess)\b")

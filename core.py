@@ -105,6 +105,8 @@ def db():
     CREATE TABLE IF NOT EXISTS asks(q TEXT, at TEXT);
     CREATE TABLE IF NOT EXISTS summaries(day TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS notified(key TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS mine(moment TEXT PRIMARY KEY, words TEXT, voice BLOB, playing INTEGER);
+    CREATE TABLE IF NOT EXISTS felt(id INTEGER PRIMARY KEY, moment TEXT, said TEXT, at TEXT, played INTEGER);
       """)
     return con
 
@@ -187,8 +189,9 @@ def try_pin(typed):
 
 # ---------- a copy the family can keep ----------
 COPY = {"tasks": (int, str, str, str, int), "done": (int, str, str), "checked": (int, str), "undone": (int, int, str, str),
-        "vouched": (int, str, str), "items": (str, str, str), "answers": (int, str, str, bytes), "reminders": (int, bytes)}
-COPIED_SETTINGS = ("name", "phone", "topic", "relation", "patient", "home")  # never the PIN
+        "vouched": (int, str, str), "items": (str, str, str), "answers": (int, str, str, bytes), "reminders": (int, bytes),
+        "mine": (str, str, bytes, int), "felt": (int, str, str, str, int)}
+COPIED_SETTINGS = ("name", "phone", "topic", "relation", "patient", "home", "own_voice")  # never the PIN
 
 def backup():
     data = {"memory_buddy": 1, "settings": {k: setting(k) for k in COPIED_SETTINGS}}
@@ -206,7 +209,7 @@ def restore(raw):
         tables = {}
         for table, kinds in COPY.items():
             tables[table] = []
-            for row in data[table]:
+            for row in data.get(table, []) if table in ("mine", "felt") else data[table]:  # older copies have no such tables
                 if len(row) != len(kinds):
                     return False
                 clean_row = [base64.b64decode(v, validate=True) if kind is bytes and v is not None else v
@@ -214,9 +217,12 @@ def restore(raw):
                 if not all(type(v) is kind or (v is None and kind is bytes) for v, kind in zip(clean_row, kinds)):
                     return False
                 tables[table].append(clean_row)
-        if not all(t[2] in KINDS and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t[3]) for t in tables["tasks"]):
+        if not all(t[2] in KINDS and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t[3]) for t in tables["tasks"]) \
+                or not all(m[0] in MOMENTS for m in tables["mine"] + [f[1:] for f in tables["felt"]]):
             return False
-        settings = {k: data["settings"][k] for k in COPIED_SETTINGS}
+        for f in tables["felt"]:
+            datetime.fromisoformat(f[3])
+        settings = {k: data["settings"].get(k, "") for k in COPIED_SETTINGS}
         if not all(isinstance(v, str) for v in settings.values()) or not re.fullmatch(r"[\w-]*", settings["topic"]):
             return False
     except (ValueError, KeyError, TypeError, IndexError):
@@ -499,6 +505,78 @@ def check_missed(grace=30, window=180):
             if new:
                 notify("NOT recorded yet: {task} (due {at}). Please check.".format(task=t["name"], at=t["time"]))
 
+# ---------- messages from me, to me ----------
+# While they are well, the patient answers these in their own voice. On a harder day they hear it back.
+MOMENTS = {"worried": ("What calms you when you feel worried?", "When they feel worried"),
+           "home": ("What makes you feel at home?", "When they want to go home"),
+           "alone": ("Who cares about you? Say something about them.", "When they feel alone"),
+           "sad": ("What always makes you smile?", "When they feel sad"),
+           "confused": ("What would you like to hear on a confusing day?", "When they feel confused")}
+NOT_ALONE = "You're not alone"
+
+def own_messages():
+    rows = query("SELECT moment, words, playing FROM mine")
+    return sorted((dict(zip(("moment", "words", "playing"), r)) for r in rows), key=lambda m: list(MOMENTS).index(m["moment"]))
+
+def own_voice(moment):
+    row = query("SELECT voice FROM mine WHERE moment=?", (moment,))
+    return row[0][0] if row else None
+
+def own_question():
+    """The moment to ask about today, or None: one a day at most, and never one that is already recorded."""
+    today = now().date()
+    if setting("own_voice") == "off" or setting("own_asked") == today.isoformat():
+        return None
+    missing = [m for m in MOMENTS if m not in {own["moment"] for own in own_messages()}]
+    return missing[today.toordinal() % len(missing)] if missing else None
+
+def own_done_today():
+    save_setting("own_asked", now().date().isoformat())
+
+NO_MEDICINE = "Your family looks after medicine, so please say it again without that."
+
+def save_own(moment, words, voice):
+    """Keep what they said. Returns a problem to show them, or None. When the words could not be read, nobody can tell
+    whether they are about medicine, so it stays off until the family has listened. Never replaces an older one."""
+    if about_medicine(words):
+        return NO_MEDICINE
+    query("INSERT OR IGNORE INTO mine VALUES(?,?,?,?)", (moment, words.strip(), voice, int(bool(words.strip()))))
+    own_done_today()
+    notify("The patient recorded a message for themselves. " + ("You can listen to it under Family." if words.strip()
+           else "Please listen to it under Family, then turn it on."))
+
+def play_own(moment, on):
+    query("UPDATE mine SET playing=? WHERE moment=?", (int(on), moment))
+
+def own_words(moment, words):
+    """The family corrects what was heard. Returns a problem, or None."""
+    if about_medicine(words):
+        return "Messages about medicine are never played."
+    query("UPDATE mine SET words=? WHERE moment=?", (words.strip(), moment))
+
+def remove_own(moment):
+    query("DELETE FROM mine WHERE moment=?", (moment,))
+
+def comfort(text, answer):
+    """The patient's own message for this moment, when `answer` is the kind reply to a hard feeling. Also written down,
+    so the family can see whether it helps."""
+    moment = phrases.moment(text)
+    if not moment or not answer.startswith(NOT_ALONE) or about_medicine(text):
+        return None
+    own = next((m for m in own_messages() if m["moment"] == moment and m["playing"]), None)
+    query("INSERT INTO felt(moment, said, at, played) VALUES(?,?,?,?)", (moment, text, now().isoformat(), int(bool(own))))
+    return own
+
+def own_report(moment):
+    """Every time it was played: when, and whether they said it again within the hour (None while the hour is running)."""
+    said = [(datetime.fromisoformat(at), played) for at, played in query("SELECT at, played FROM felt WHERE moment=? ORDER BY id", (moment,))]
+    hour, report = timedelta(hours=1), []
+    for i, (at, played) in enumerate(said):
+        if played:
+            again = any(at <= later <= at + hour for later, _ in said[i + 1:])
+            report.append({"at": at, "again": True if again else None if now() < at + hour else False})
+    return report
+
 # ---------- understanding the patient ----------
 def keyword_parse(text, tasks):
     words = set(normalize(text))
@@ -671,7 +749,7 @@ def everyday(text):
     if kind == "app":
         return "I'm Memory Buddy. I help you remember your day."
     if kind == "face":
-        return "Tap \"Who is with me?\" below, and I'll help you find out."
+        return "Tap \"Who is it?\" below, and I'll help you find out."
     if kind == "me":
         return f"Your name is {setting('patient')}." if setting("patient") else ask_and_say(text)
     if kind == "home":
@@ -693,7 +771,7 @@ def who_is(text):
             return f"{family_name()} is your {relation()}."
         return f"{family_name()} helps take care of you."
     if set(person.split()) & (PEOPLE - {"doctor", "nurse"}) or s.startswith(("who is", "do i know")) and len(person.split()) <= 2:
-        return ask_and_say(text, " You can also look in My people.")
+        return ask_and_say(text, " You can also look in People, below.")
 
 def track_repeat(q, said):
     query("INSERT INTO asks VALUES(?,?)", (q, now().isoformat()))
@@ -735,7 +813,7 @@ def reply(text):
     if phrases.feels_bad(text) or phrases.needs_something(text):
         ask_family(text)
         notify_once("feeling-" + greeting, f"Patient said: {text}")
-        kind_words = "You're not alone" if phrases.feels_bad(text) else "Okay"
+        kind_words = NOT_ALONE if phrases.feels_bad(text) else "Okay"
         return f"{kind_words}. I've left a message for {caretaker()}. If you want someone now, tap \"I need help\".", None
     tasks, current = today_tasks(), now_minutes()
     if phrases.did_it(text):

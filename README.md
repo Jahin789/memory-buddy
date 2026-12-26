@@ -13,7 +13,7 @@ Missed-task alerts and the 9 PM summary run inside the app. If the app will be o
 `python3 watcher.py` can send them instead (same folder and NTFY_TOPIC).
 
 The caregiver page opens from the "Caregiver" button at the top right.
-The bar at the bottom is the same on every patient screen. "My people", "Who is with me?" and "Practice names" open
+The bar at the bottom is the same on every patient screen. "People", "Who is it?" and "Practice" open
 Memory Lens (`memory-lens/dist`) inside the app; nothing else needs to run. Its family photos and voices stay in that
 browser, so add them on the phone or tablet the patient uses: caregiver page > Family > Open photos.
 
@@ -26,7 +26,7 @@ the day, so share it only with the family. Five wrong PINs in a row mean waiting
 The settings above (`CARETAKER_PIN` and so on) apply only to the plain address.
 
 ## Keep a copy
-Settings > Keep a copy downloads the schedule, answers, recordings and details as one file, and can bring them back,
+Settings > Keep a copy downloads the schedule, answers, recordings, messages from them and details as one file, and can bring them back,
 also into a new private space. The PIN and the Memory Lens photos are not in it.
 
 ## Put it online (demo only, made-up data)
@@ -50,7 +50,19 @@ if the host erases saved data. The host can erase saved data when it restarts th
 - **Everyday questions**: the day, the time, today's plan, what was done, who the caregiver is, the patient's name, where things are.
   Names and the home address come from "Your details and alerts". The address can only be saved in a private space.
 
-`python test_sentences.py` checks more than 200 sentences and situations. Add your own there.
+`python test_sentences.py` checks more than 250 sentences and situations. Add your own there.
+
+## A message from me, to me
+While they are well, the patient answers one gentle question a day in their own voice, such as "What makes you feel at home?".
+When they later say "I want to go home" or "I am scared", they hear themselves. The family still gets the message.
+- Five moments: worried, wanting to go home, alone, sad, confused. `phrases.py` decides which one it is.
+- The question never shows while a task is due, and "Not today" puts it away until tomorrow. A recording is never written over.
+- The caregiver page (Family) plays each message, turns it off or on, corrects the words, and shows whether they said it
+  again within the hour. That is only a hint: they may also have stopped using the app.
+- Medicine is never kept or played here. This relies on speech recognition reading the words, so listen to each message once.
+  If the words could not be read, the message stays off until the family turns it on.
+- Research has not shown that hearing their own voice calms people. Stop if it upsets them.
+- Like the rest of the page, recording needs no PIN, so on the shared plain address any visitor could record one.
 
 ## When it doesn't know
 The question appears on the caregiver page under "Waiting for your answer". The reply shows on the patient's screen

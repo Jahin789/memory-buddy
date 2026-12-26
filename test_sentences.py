@@ -9,7 +9,7 @@ from datetime import datetime
 os.chdir(tempfile.mkdtemp())          # a brand-new empty buddy.db
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ.pop("GEMINI_API_KEY", None)  # test the keyword fallback, not the AI
-import core
+import core, phrases
 
 core.now = lambda: datetime(2026, 12, 26, 14, 0, tzinfo=core.TZ)
 alerts = []
@@ -248,7 +248,7 @@ I forgot to take my medicine|I skipped my pills|I haven't taken my medicine"""
         ("is it morning or night", "afternoon"), ("what do I have to do today", "Asr Prayer at 4:00 PM"), ("what's my plan for today", "Still to come"),
         ("what have I done today", "Morning medicine at 2:50 PM"), ("what did I do this morning", "Written down today"),
         ("who are you", "Memory Buddy"), ("where am I", "can't see where you are"), ("who is Sarah", "Sarah is your daughter"),
-        ("is Sarah my daughter", "Sarah is your daughter"), ("what's my daughter's name", "Sarah is your daughter"), ("who is Karim", "My people"),
+        ("is Sarah my daughter", "Sarah is your daughter"), ("what's my daughter's name", "Sarah is your daughter"), ("who is Karim", "look in People"),
         ("when will Sarah be home", "At six"), ("when does my daughter get back", "At six"), ("when is Karim coming home", "I don't know"),
         ("where is Sarah", "I've left Sarah a message"), ("I put my keys in the drawer", "noted"), ("where are the keys", "in the drawer"),
         ("I can't find my keys", "in the drawer"), ("have you seen my wallet", "I don't know"), ("what time is lunch", "planned for 1:00 PM"),
@@ -274,6 +274,62 @@ with core.only(fresh):
 del os.environ["GEMINI_API_KEY"], os.environ["GEMINI_MODEL"]
 core.llm_parse = real_parse
 
+# Messages the patient recorded for themselves.
+MOMENTS = {"worried": ["I am scared", "I'm so worried about tomorrow", "I feel anxious"], "home": ["I want to go home", "please take me home"],
+           "alone": ["I feel so lonely", "nobody is here", "I miss my husband", "where is everyone"], "sad": ["I'm sad today", "I am upset"],
+           "confused": ["I am confused", "I don't know what is going on", "I don't understand what is happening"],
+           None: ["I am not scared", "what is happening today", "I want to go to the market", "what day is it", "I took my medicine"]}
+for moment, sentences in MOMENTS.items():
+    for said in sentences:
+        check(f"moment {moment}: {said!r} -> {phrases.moment(said)}", phrases.moment(said) == moment)
+mine = core.new_family()
+with core.only(mine):
+    clock = lambda h, m, day=26: setattr(core, "now", lambda: datetime(2026, 12, day, h, m, tzinfo=core.TZ))
+    hear = lambda said: core.comfort(said, core.reply(said)[0])
+    clock(10, 0)
+    check("nothing recorded: the usual kind reply", hear("I am scared") is None and core.reply("I am scared")[0].startswith("You're not alone"))
+    asked = core.own_question()
+    check("one question a day", asked in core.MOMENTS and core.save_own(asked, "Breathe slowly, you are safe.", b"me") is None and core.own_question() is None)
+    clock(10, 0, 27)
+    check("another question the next day", core.own_question() not in (None, asked))
+    core.own_done_today()
+    check("not today means not today", core.own_question() is None)
+    core.remove_own(asked)
+    check("medicine is never kept", core.save_own("worried", "take your pills twice", b"x") == core.NO_MEDICINE and not core.own_messages())
+    core.save_own("worried", "Breathe slowly, you are safe.", b"me")
+    core.save_own("worried", "something else", b"other")
+    check("a recording is never written over", core.own_voice("worried") == b"me")
+    core.save_own("home", "", b"unclear")
+    check("words that could not be read wait for the family", hear("I want to go home") is None)
+    core.play_own("home", True)
+    check("until the family turns it on", hear("I want to go home")["moment"] == "home")
+    check("they hear it when they feel that way", hear("I am scared")["words"].startswith("Breathe"))
+    check("the family is still told", any(q["q"] == "I am scared" for q in core.open_questions()))
+    for said in ("I'm worried about my medicine", "I am not scared", "what time is it", "hello", "I'm hungry"):
+        check(f"their message stays quiet: {said!r}", hear(said) is None)
+    check("too soon to say", core.own_report("worried")[0]["again"] is None)
+    clock(10, 30, 27); hear("I feel anxious")
+    clock(12, 0, 27)
+    check("said again within the hour, then not", [p["again"] for p in core.own_report("worried")] == [True, False])
+    check("no medicine through a correction", core.own_words("worried", "take a tablet") and core.own_messages()[0]["words"].startswith("Breathe"))
+    core.play_own("worried", False)
+    check("turned off means quiet", hear("I am scared") is None)
+    core.save_answer("I am scared", "I'm on my way home.")
+    core.play_own("worried", True)
+    check("the family's own answer comes first", hear("I am scared") is None)
+    core.save_setting("own_voice", "off"); clock(10, 0, 28)
+    check("the family can stop the daily question", core.own_question() is None)
+    copy = core.backup()
+other = core.new_family()
+with core.only(other):
+    check("a copy brings the messages back", core.restore(copy) and core.own_voice("worried") == b"me" and len(core.own_report("worried")) == 2)
+    import json
+    old = json.loads(copy); [old.pop(t) for t in ("mine", "felt")]; [old["settings"].pop(k) for k in ("relation", "patient", "home", "own_voice")]
+    check("a copy from an older version still works", core.restore(json.dumps(old).encode()) and not core.own_messages())
+    bad_copy = json.loads(copy); bad_copy["mine"][0][0] = "evil"
+    check("a copy with an unknown moment is refused", not core.restore(json.dumps(bad_copy).encode()))
+known_before = {mine, other}
+
 # Private spaces.
 os.environ["CARETAKER_PIN"], os.environ["CARETAKER_NAME"] = "server", "Demo"
 one, two = core.new_family(), core.new_family()
@@ -288,7 +344,7 @@ with core.only(two):
           and core.CARETAKER == "Rina" and core.reminder_voice(1) == b"sound" and core.voice_of(1) == b"voice" and not core.setting("pin"))
     broken = [b"", b"{}", b"[]", b"null", copy.replace(b"meal", b"evil"), copy.replace(b"10:00", b"25:99"), copy[:-9]]
     check("a broken copy changes nothing", not any(core.restore(b) for b in broken) and len(core.today_tasks()) == 1)
-check("made-up links open nothing", not core.known("0" * 16) and not core.known("../buddy") and set(core.families()) == {"", one, two, fresh})
+check("made-up links open nothing", not core.known("0" * 16) and not core.known("../buddy") and set(core.families()) == {"", one, two, fresh} | known_before)
 del os.environ["CARETAKER_PIN"], os.environ["CARETAKER_NAME"]
 
 total = ran
