@@ -13,22 +13,16 @@ Missed-task alerts and the 9 PM summary run inside the app. If the app will be o
 `python3 watcher.py` can send them instead (same folder and NTFY_TOPIC).
 
 The caregiver page opens from the "Caregiver" button at the top right.
-"My people" opens Memory Lens at http://127.0.0.1:8000 (run it from `memory-lens`).
-If it is hosted elsewhere, set MEMORY_LENS_URL, and set the `memory-buddy-url` meta tag in
-`memory-lens/dist/index.html` for the link back. Colours and layout are in `style.css`.
+"My people" opens Memory Lens (`memory-lens/dist`) inside the app; nothing else needs to run. Family photos and
+voices stay in that browser. Colours and layout are in `style.css`.
 
 ## Put it online (demo only, made-up data)
-1. Memory Lens: on vercel.com import this repository, set Root Directory to `memory-lens/dist`, framework "Other".
-2. Memory Buddy: on share.streamlit.io create an app from this repository, branch `main`, file `app.py`.
-   Under Advanced settings > Secrets, paste (at the top level, not under a [section]):
+On share.streamlit.io create an app from this repository, branch `main`, file `app.py`.
+Under Advanced settings > Secrets, paste (at the top level, not under a [section]):
 
-       CARETAKER_PIN = "a-long-pin"
-       NTFY_TOPIC = "a-long-random-name"
-       CARETAKER_NAME = "Sarah"
-       MEMORY_LENS_URL = "https://your-memory-lens.vercel.app"
-
-3. For the "My day" link back, put Memory Buddy's address in the `memory-buddy-url` tag in
-   `memory-lens/dist/index.html`.
+    CARETAKER_PIN = "a-long-pin"
+    NTFY_TOPIC = "a-long-random-name"
+    CARETAKER_NAME = "Sarah"
 
 Everyone with the link shares one schedule. The host can erase saved data when it restarts the app, and an app
 nobody visits goes to sleep, which stops alerts until someone opens it.

@@ -1,8 +1,8 @@
 import os, io, re, html
 from datetime import time as clock
 from pathlib import Path
-from urllib.parse import urlsplit
 import streamlit as st
+from streamlit.components.v1 import declare_component
 import core, watcher
 from core import nice
 from gtts import gTTS
@@ -13,10 +13,7 @@ HERE = Path(__file__).parent
 watcher.start()  # missed-task alerts and the daily summary
 
 PHONE = re.sub(r"[^0-9+]", "", os.getenv("CARETAKER_PHONE", ""))
-LOCAL = {"localhost", "127.0.0.1"}
-# On this computer Memory Lens is at port 8000. Online, "My people" shows only once MEMORY_LENS_URL is set.
-LENS_URL = os.getenv("MEMORY_LENS_URL") or (
-    "http://127.0.0.1:8000" if urlsplit(st.context.url or "").hostname in LOCAL else "")
+memory_lens = declare_component("memory_lens", path=HERE / "memory-lens" / "dist")
 LATE = 30  # minutes after its time when a task moves from "Now" to "Not recorded"
 page = st.session_state.setdefault("page", "patient")
 css = "".join((HERE / f).read_text(encoding="utf-8")
@@ -180,17 +177,25 @@ def patient():
                     </script>""", unsafe_allow_javascript=True)
 
     today_list()
-    if LENS_URL.startswith(("http://", "https://")):
-        # Hosted apps can run inside a frame, which would block Memory Lens's camera, so it opens in its own tab.
-        target = "_self" if urlsplit(LENS_URL).hostname in LOCAL else "_blank"
-        show(f"<a class='lens' href='{html.escape(LENS_URL, quote=True)}' target='{target}' rel='noopener'>{ring('two')}"
-             "<span><b>My people</b><span class='soft'>See the faces of your family</span></span></a>")
+    with st.container(key="people"):
+        show(f"<div class='lens'>{ring('two')}<span><b>My people</b>"
+             "<span class='soft'>See the faces of your family</span></span></div>")
+        st.button("My people", on_click=go, args=("people",))  # invisible, stretched over the card above
 
+    help_bar()
+
+def help_bar():
     with st.container(key="helpbar"):
         if st.button("I need help", type="primary", width="stretch"):
             with st.spinner("Sending a message…"):
                 sent = core.notify("HELP: the patient pressed the help button!")
             help_dialog(sent)
+
+def people():
+    """Memory Lens fills the screen above the help button. It runs in the browser, so photos stay on this device."""
+    with st.container(key="people_page"):
+        memory_lens(key="memory_lens", default=None, on_change=lambda: go("patient"))  # its "My day" button
+    help_bar()
 
 def row(icon, title, note, pill="", needs=False):
     return (f"<div class='row{' needs' if needs else ''}'>{icon}<div><b>{html.escape(title)}</b><span class='stamp'>{html.escape(note)}</span></div>"
@@ -257,5 +262,7 @@ def caregiver():
 
 if page == "caregiver":
     caregiver()
+elif page == "people":
+    people()
 else:
     patient()
