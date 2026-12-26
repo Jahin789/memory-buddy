@@ -149,11 +149,22 @@ Return JSON: {{"intent": "done"|"not_done"|"ask"|"next"|"other", "ids": [matchin
 "not_done" if they say they did NOT do it. Questions (including "should I...") are "ask".
 "next" only for "what should I do next". If unsure, use "other"."""
     # keep the client in a variable: a temporary one can be closed before the request is sent
-    client = genai.Client()
-    res = client.models.generate_content(
-        model=os.environ["GEMINI_MODEL"], contents=prompt,
-        config={"response_mime_type": "application/json"})
-    return json.loads(res.text)
+    client = genai.Client(http_options={"timeout": 15000})  # milliseconds, per try
+    # GEMINI_MODEL can list backups: "first-model,second-model". If one is busy, try the next.
+    models = [m.strip() for m in os.environ["GEMINI_MODEL"].split(",") if m.strip()]
+    error = None
+    for model in models:
+        try:
+            res = client.models.generate_content(
+                model=model, contents=prompt,
+                config={"response_mime_type": "application/json"})
+            answer = json.loads(res.text)
+            print("Understood by Gemini:", model)
+            return answer
+        except Exception as e:
+            print(f"{model} did not answer:", e)
+            error = e
+    raise error or ValueError("GEMINI_MODEL is empty")
 
 def clean(p, tasks):
     """Check the AI's answer has the right shape. Return None if it doesn't."""
