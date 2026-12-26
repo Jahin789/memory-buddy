@@ -117,7 +117,16 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var
 .helpmsg .ring{width:4.6rem;height:4.6rem;margin:0 auto .5rem}
 .helpmsg.two{background:var(--two-tint)}.helpmsg.open{background:var(--open-tint)}
 .call{display:block;text-align:center;background:var(--primary);color:var(--card)!important;text-decoration:none!important;font-size:1.25rem;font-weight:600;border-radius:24px;padding:.9rem;min-height:72px;box-shadow:0 2px 0 #2e1f2b40}
-.lens{display:flex;align-items:center;gap:1rem;background:var(--card);border:2px solid var(--primary);border-radius:24px;padding:.9rem 1.1rem;margin-top:.6rem;color:var(--ink)!important;text-decoration:none!important}
+.lens{display:flex;align-items:center;gap:1rem;background:var(--card);border:2px solid var(--primary);border-radius:24px;padding:.9rem 1.1rem;color:var(--ink)}
+/* the real button is stretched, unseen, over the whole card */
+.st-key-people{position:relative;margin-top:.6rem}
+.st-key-people>div:last-child{position:absolute;inset:0;width:100%!important;height:100%}
+.st-key-people :is(.stButton,button){width:100%!important;height:100%!important}
+.st-key-people button{background:transparent!important;border-color:transparent!important;box-shadow:none!important}.st-key-people button p{opacity:0}
+.st-key-people:hover .lens{background:var(--live-tint)}
+/* Memory Lens fills everything above the help button (--bar is that button's height) */
+.st-key-people_page{--bar:calc(4.8rem + 1px + env(safe-area-inset-bottom));position:fixed;inset:0 0 var(--bar);z-index:1;width:100%!important}
+.st-key-people_page iframe{display:block;width:100vw!important;height:calc(100vh - var(--bar))!important;height:calc(100dvh - var(--bar))!important;border:0}
 .lens b{display:block;font-size:1.15rem;font-weight:600;color:var(--primary)}
 
 @media(prefers-reduced-motion:no-preference){

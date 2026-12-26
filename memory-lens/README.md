@@ -1,5 +1,7 @@
 # Memory Lens — hackathon prototype
 
+Memory Buddy shows this inside its "My people" page, so you only need these steps to run it alone.
+
 ## Run with Python
 1. Extract the ZIP.
 2. Open the folder in VS Code.
